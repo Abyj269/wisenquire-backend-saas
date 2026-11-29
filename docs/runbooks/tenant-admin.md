@@ -44,7 +44,8 @@ Migrations V67 (`invitations`, flag `tenant.invites_only`), V68 (`organization_e
 - `POST /tenant/invitations {organizationId, email, firstName, lastName, roleId, companyIds, branchIds, isTrustedUser}`: same role and scope rules as `POST /tenant/users`. The invite email (template INVITE) goes through the email outbox. The link is `<APP_PUBLIC_URL>/accept-invite?token=…`, valid 7 days (`tenant.invitations.expiry-days`), single use; a newer invitation for the same email replaces the pending one.
 - `GET /tenant/invitations` (PENDING / ACCEPTED / REVOKED / EXPIRED; company and branch managers see only their own scope), `DELETE /tenant/invitations/{id}` (revoke).
 - Invitee (public): `GET /public/invitations/{token}` (org, role, email), `POST /public/invitations/{token} {firstName, lastName, password}` creates the account once (201). Role, companies and branches are checked again at acceptance; a closed branch or a blocked org refuses it.
-- Only a SHA-256 hash of the token is stored. The frontend page `/accept-invite` comes with Step 6.5.
+- Only a SHA-256 hash of the token is stored.
+- **Screens (Step 6.5):** Tenant admin → Users → "Add New User": with the flag OFF the window offers "Set a password now" (default, as before) or "Send an invitation by email"; with it ON only the invitation (the super admin still sees both). The Invitations list under the users table shows status and validity, with Resend (a new link; the old one stops working), Invite again and Revoke. Resend does not keep the "trusted user" choice (the list does not return it): to keep it, use "Add New User" again. The invitee's page is `/accept-invite` (public; the token is removed from the address bar at once). Browser test: `deploy/staging/scripts/e2e-invite.sh`.
 - **Flag `tenant.invites_only`** (default OFF): ON for an org = `POST /tenant/users` refuses typed passwords (400); the super admin may still create users (platform migrations).
 
 ```sql
@@ -90,6 +91,7 @@ UPDATE organizations SET status = 'ACTIVE', status_changed_at = NOW(6), deleted_
 ```
 
 ## Tenant export
+- **Screens (Step 6.5):** Tenant admin → "Security & Data" (org admins and the super admin): the two security switches, "Request export", the status (checked every 4 s while queued or running) and Download while the link is valid. The suspended / trial-ended page links org admins to it (`/tenant?tab=security`).
 - `POST /tenant/organizations/{id}/exports` (org admin; allowed while SUSPENDED or trial-expired) → 202; one at a time per org (409). `GET …/exports` (last 20), `GET …/exports/{exportId}`: when READY, `downloadPath` (relative to the API address) is a link signed with HMAC-SHA256, valid 24 hours.
 - Job `tenant-export` (every 30 s) builds a ZIP: one CSV per table with only the org's rows, plus `manifest.json` (row counts, what was left out). Never exported: password/token/secret/key/credential columns, `refresh_tokens`, `password_resets`, `login_otps`. No transaction is open while the ZIP is built or uploaded.
 - RUNNING for more than 2 hours → FAILED (ask again). READY past 24 hours → file deleted, EXPIRED.

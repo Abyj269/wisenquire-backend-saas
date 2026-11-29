@@ -45,5 +45,5 @@ done
 
 echo "== Playwright: 2 tabs"
 (cd "$FRONTEND" && E2E_BASE="$BASE" E2E_MAIL="http://127.0.0.1:${STAGING_MAIL_UI_PORT:-8025}" E2E_EMAIL="$EMAIL" \
-  E2E_PASSWORD="$SEED_USER_PASSWORD" E2E_ACCESS_MS="$ACCESS_MS" npx playwright test -c e2e/playwright.config.ts)
+  E2E_PASSWORD="$SEED_USER_PASSWORD" E2E_ACCESS_MS="$ACCESS_MS" npx playwright test -c e2e/playwright.config.ts auth-two-tabs)
 echo "PASS"
