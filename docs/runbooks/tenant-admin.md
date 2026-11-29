@@ -35,3 +35,67 @@ SQL changes take effect within 60 s (flag cache).
 - V65 and V66 are additive; leave them in place.
 - `organizations.slug` is NOT NULL with no DB default, so an older WAR could not create organizations. Before rolling back the WAR, run `ALTER TABLE organizations MODIFY slug VARCHAR(80) NULL;`. Existing rows keep their slugs.
 - The dropped UNIQUE(name) does not need to come back.
+
+# Module 03 P2 (Step 6.4): invitations, security settings, lifecycle, export
+
+Migrations V67 (`invitations`, flag `tenant.invites_only`), V68 (`organization_exports`), V69 (`organizations.security_settings`, `organization_lifecycle_events`). All additive.
+
+## Invitations
+- `POST /tenant/invitations {organizationId, email, firstName, lastName, roleId, companyIds, branchIds, isTrustedUser}`: same role and scope rules as `POST /tenant/users`. The invite email (template INVITE) goes through the email outbox. The link is `<APP_PUBLIC_URL>/accept-invite?token=…`, valid 7 days (`tenant.invitations.expiry-days`), single use; a newer invitation for the same email replaces the pending one.
+- `GET /tenant/invitations` (PENDING / ACCEPTED / REVOKED / EXPIRED; company and branch managers see only their own scope), `DELETE /tenant/invitations/{id}` (revoke).
+- Invitee (public): `GET /public/invitations/{token}` (org, role, email), `POST /public/invitations/{token} {firstName, lastName, password}` creates the account once (201). Role, companies and branches are checked again at acceptance; a closed branch or a blocked org refuses it.
+- Only a SHA-256 hash of the token is stored. The frontend page `/accept-invite` comes with Step 6.5.
+- **Flag `tenant.invites_only`** (default OFF): ON for an org = `POST /tenant/users` refuses typed passwords (400); the super admin may still create users (platform migrations).
+
+```sql
+SELECT id, email, created_at, expires_at, accepted_at, revoked_at FROM invitations WHERE organization_id = <org> ORDER BY id DESC LIMIT 20;
+```
+
+## Security settings (per organization)
+- `GET` / `PUT /tenant/organizations/{id}/security-settings` (org admin). Stored in `organizations.security_settings`; NULL = defaults = today's behaviour.
+  - `branchIpRestriction` (default true): branches' trusted-IP lists apply. false: never blocked or challenged because of the IP.
+  - `otpForAllUsers` (default false): only trusted users get the email code. true: every user (except the super admin) gets it, unless signing in from a trusted IP.
+- Reset an org to defaults: `UPDATE organizations SET security_settings = NULL WHERE id = <org>;`
+
+## Lifecycle job `tenant-lifecycle` (daily 03:15 Dubai time)
+Owner choice "Standard". Writes are already blocked at request time (trial ended 402, PAST_DUE after 7 days 402, SUSPENDED/CANCELLED 423); the job sends emails and moves orgs on. Each step happens once (`organization_lifecycle_events`).
+
+| Status | When | What |
+|---|---|---|
+| TRIAL | 3 days before `trial_ends_at` | email TRIAL_EXPIRING |
+| TRIAL | at `trial_ends_at` | email TRIAL_ENDED (read-only) |
+| TRIAL | 30 days after `trial_ends_at` | → CANCELLED, `deleted_at` = now, email ACCOUNT_CANCELLED |
+| PAST_DUE | on entering | email PAYMENT_FAILED (read-only after 7 days) |
+| PAST_DUE | 21 days after entering | → SUSPENDED, email ACCOUNT_SUSPENDED |
+| SUSPENDED | — | stays until a platform admin acts |
+| CANCELLED | no `deleted_at` yet | `deleted_at` = now, email ACCOUNT_CANCELLED |
+| CANCELLED | 30 days after `deleted_at` | purge (see below) |
+
+- Emails go to the org owner, or to up to 5 active org-level admins when there is no owner. Dates in emails use the first company's timezone.
+- Existing clients are ACTIVE: the job does nothing to them.
+- **Kill switch:** `TENANT_LIFECYCLE_ENABLED=false` (restart).
+
+## Purge (hard delete of a CANCELLED tenant)
+- **`TENANT_PURGE_MODE=DRY_RUN` (default):** once per cancellation, the job records in `audit_log` (`action = 'SYSTEM tenant-purge dry-run'`) how many rows of each table it would delete. Nothing is deleted.
+- **`TENANT_PURGE_MODE=ENABLED`:** audit record with the counts, then deletes in foreign-key order in batches of 1,000 (each its own transaction; a stopped run continues next day), the organization row last, then the files under `org/{id}/`. `audit_log` is kept. If another org's row still pointed at the tenant's data, the delete fails and the purge stops (logged, retried next run).
+- The tables come from the live schema (foreign keys up to `organizations`, plus `organization_id`/`company_id`/`branch_id` columns without a foreign key), so a new module's tables are covered automatically.
+- **Before switching to ENABLED:** read a few dry runs.
+
+```sql
+SELECT organization_id, action, created_at, after_json FROM audit_log WHERE action LIKE 'SYSTEM tenant-purge%' ORDER BY id DESC LIMIT 10;
+-- cancel an organization by hand (purge 30 days later)
+UPDATE organizations SET status = 'CANCELLED', status_changed_at = NOW(6) WHERE id = <org>;
+-- undo a cancellation before the purge
+UPDATE organizations SET status = 'ACTIVE', status_changed_at = NOW(6), deleted_at = NULL WHERE id = <org>;
+```
+
+## Tenant export
+- `POST /tenant/organizations/{id}/exports` (org admin; allowed while SUSPENDED or trial-expired) → 202; one at a time per org (409). `GET …/exports` (last 20), `GET …/exports/{exportId}`: when READY, `downloadPath` (relative to the API address) is a link signed with HMAC-SHA256, valid 24 hours.
+- Job `tenant-export` (every 30 s) builds a ZIP: one CSV per table with only the org's rows, plus `manifest.json` (row counts, what was left out). Never exported: password/token/secret/key/credential columns, `refresh_tokens`, `password_resets`, `login_otps`. No transaction is open while the ZIP is built or uploaded.
+- RUNNING for more than 2 hours → FAILED (ask again). READY past 24 hours → file deleted, EXPIRED.
+- Link key: `APP_EXPORTS_SIGNING_SECRET`, or derived from the JWT secret when empty. Changing it invalidates links already handed out.
+
+## File store
+- `APP_STORAGE_TYPE=local` (default): files in `APP_STORAGE_LOCAL_DIR` (default `<user home>/wisenquire-files`). On the live WAR server make sure that folder is on a disk with space and is backed up or excluded on purpose.
+- `APP_STORAGE_TYPE=s3`: `APP_STORAGE_S3_ENDPOINT` (empty = AWS), `_REGION`, `_BUCKET`, `_ACCESS_KEY`, `_SECRET_KEY`, `_PATH_STYLE` (true for SeaweedFS/MinIO). Staging uses SeaweedFS (`object-storage`).
+- Keys: `org/{orgId}/exports/{exportId}.zip`.

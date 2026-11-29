@@ -23,23 +23,24 @@ restore() {
 }
 trap restore EXIT
 
+if [[ "${E2E_SKIP_BUILD:-}" != "1" ]]; then
+  # The Angular build needs ~1.5 GB: with Docker Desktop's default 2 GB the API gets OOM-killed if it keeps running.
+  echo "== Rebuilding the frontend image from $FRONTEND (API stopped meanwhile)"
+  compose stop frontend api
+  compose build frontend
+fi
+
 echo "== Flag auth.refresh_tokens ON for org $ORG; API access token ${ACCESS_MS} ms"
 sql "INSERT INTO feature_flag_overrides (flag_key, organization_id, enabled, set_by, reason) VALUES ('auth.refresh_tokens', $ORG, 1, 'e2e-auth', 'Step 6.3 e2e')
      ON DUPLICATE KEY UPDATE enabled = 1"
 STAGING_ACCESS_TOKEN_MS="$ACCESS_MS" compose up -d --no-deps api
 wait_healthy api 420
 # Recreating the API also removes the frontend that depends on it, so the frontend is always started again.
-if [[ "${E2E_SKIP_BUILD:-}" != "1" ]]; then
-  echo "== Rebuilding the frontend image from $FRONTEND"
-  compose up -d --build --no-deps frontend
-else
-  compose up -d --no-deps frontend
-fi
+compose up -d --no-deps frontend
 wait_healthy frontend 120
 # "running" is not "serving": wait until nginx answers the app and the API through it.
 for ((i = 0; i < 60; i++)); do
-
-  curl -fsS -o /dev/null "$BASE/login" && break; sleep 2
+  curl -fsS -o /dev/null "$BASE/login" 2>/dev/null && break; sleep 2
 done
 
 echo "== Playwright: 2 tabs"

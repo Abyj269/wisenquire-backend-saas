@@ -57,6 +57,22 @@ app:
   # Module 14 P1 (D15, R20): the JVM must run in CompanyClock.SERVER_ZONE (Asia/Dubai).
   # fail = refuse to start, warn = log an error, off = skip. application-prod.yml sets fail.
   server-zone-guard: ${APP_SERVER_ZONE_GUARD:warn}
+  # Module 03 P2: files the app creates (tenant exports). local = a folder on this server (default, works on the
+  # live WAR); s3 = any S3-compatible store (SeaweedFS on staging, S3/R2 in production).
+  storage:
+    type: ${APP_STORAGE_TYPE:local}
+    local:
+      dir: ${APP_STORAGE_LOCAL_DIR:${user.home}/wisenquire-files}
+    s3:
+      endpoint: ${APP_STORAGE_S3_ENDPOINT:}
+      region: ${APP_STORAGE_S3_REGION:us-east-1}
+      bucket: ${APP_STORAGE_S3_BUCKET:}
+      access-key: ${APP_STORAGE_S3_ACCESS_KEY:}
+      secret-key: ${APP_STORAGE_S3_SECRET_KEY:}
+      path-style: ${APP_STORAGE_S3_PATH_STYLE:true}
+  # Module 03 P2: key for the 24 h export download links. Empty = derived from the JWT secret.
+  exports:
+    signing-secret: ${APP_EXPORTS_SIGNING_SECRET:}
   mail:
     # Step 6.2: the name shown in email templates (until per-tenant branding, module 24).
     product-name: ${APP_MAIL_PRODUCT_NAME:WiseNquire}
@@ -94,6 +110,19 @@ app:
 # (accessToken, phoneNumberId, appSecret, verifyToken) now live in the
 # whatsapp_configurations table, set up per branch from the frontend's
 # WhatsApp Setup page. Only two settings are genuinely global and stay here:
+# Module 03 P2 (Step 6.4): invitations, the daily tenant-lifecycle job and the tenant export job.
+tenant:
+  invitations:
+    expiry-days: 7
+  lifecycle:
+    # Kill switch for the daily job (emails, TRIAL/PAST_DUE moves, purge of CANCELLED tenants).
+    enabled: ${TENANT_LIFECYCLE_ENABLED:true}
+    cron: "0 15 3 * * *"
+  purge:
+    # DRY_RUN (default): record what would be deleted in audit_log, delete nothing. ENABLED: really delete.
+    mode: ${TENANT_PURGE_MODE:DRY_RUN}
+  export:
+    check-ms: 30000
 whatsapp:
   cloud-api:
     # Meta's Graph API host/version — same for every branch/number, not tenant data.

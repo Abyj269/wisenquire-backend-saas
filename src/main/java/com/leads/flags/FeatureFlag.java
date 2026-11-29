@@ -19,6 +19,8 @@ public enum FeatureFlag {
     ERRORS_UI_HANDLER("errors.ui_handler", true, "module-01", "2027-06-30"),
     /** Module 03 P1 (D15): companies limited to the 7 year-1 timezones (backend + frontend list). */
     TENANT_TIMEZONE_ALLOWLIST("tenant.timezone_allowlist", true, "module-03", "2027-12-31"),
+    /** Module 03 P2 (V67): users join only by invitation; POST /tenant/users refuses a typed password. Default OFF = as before. */
+    TENANT_INVITES_ONLY("tenant.invites_only", true, "module-03", "2027-12-31"),
     /** Module 04 P1 (F-12, V110): lead settings writes need company-wide scope. Default OFF = branch-level editors keep their rights. */
     LEAD_SETTINGS_COMPANY_WIDE_WRITES("lead_settings.company_wide_writes", true, "module-04", "2027-12-31"),
     /** Module 05 P1 (F-12, V111): product catalogue writes need company-wide scope. Default OFF = branch-level editors keep their rights. */

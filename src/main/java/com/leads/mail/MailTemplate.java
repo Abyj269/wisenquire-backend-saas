@@ -5,7 +5,7 @@ import java.util.List;
 /**
  * Module 02 P2 item 4: every transactional email the app can send (code-owned, never free text). Each has
  * {@code templates/email/<file>.html} and {@code .txt}; {@link #variables} are the names the templates read.
- * OTP and PASSWORD_RESET are sent today; the others are ready for invitations (module 03), signup (20) and billing (22).
+ * OTP, PASSWORD_RESET, INVITE and the lifecycle emails (module 03) are sent today; the others are ready for signup (20) and billing (22).
  */
 public enum MailTemplate {
     OTP("otp", "Your login verification code", List.of("code", "minutes")),
@@ -14,7 +14,11 @@ public enum MailTemplate {
     PASSWORD_RESET("password-reset", "Reset your password", List.of("link", "minutes")),
     TRIAL_EXPIRING("trial-expiring", "Your trial ends soon", List.of("organizationName", "daysLeft", "link")),
     PAYMENT_FAILED("payment-failed", "Your payment did not go through", List.of("organizationName", "amount", "link")),
-    INVOICE_ISSUED("invoice-issued", "Your invoice is ready", List.of("organizationName", "invoiceNumber", "amount", "link"));
+    INVOICE_ISSUED("invoice-issued", "Your invoice is ready", List.of("organizationName", "invoiceNumber", "amount", "link")),
+    /** Module 03 P2: the tenant-lifecycle job (trial ended, suspended after an overdue payment, closed before the purge). */
+    TRIAL_ENDED("trial-ended", "Your trial has ended", List.of("organizationName", "closeDate", "link")),
+    ACCOUNT_SUSPENDED("account-suspended", "Your account is suspended", List.of("organizationName", "link")),
+    ACCOUNT_CANCELLED("account-cancelled", "Your account is closed", List.of("organizationName", "purgeDate", "link"));
 
     public final String file;
     public final String subject;

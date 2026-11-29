@@ -106,6 +106,10 @@ public class SecurityConfig {
                                 "/public/password-reset/confirm", "/api/v1/public/password-reset/confirm",
                                 // Step 6.3: CSP violation reports from browsers (always 204, rate-limited, no tenant data).
                                 "/public/csp-report", "/api/v1/public/csp-report",
+                                // Module 03 P2: open / accept an invitation (authenticated by the single-use token).
+                                "/public/invitations/*", "/api/v1/public/invitations/*",
+                                // Module 03 P2: tenant export download (the HMAC-signed, 24 h link is the credential).
+                                "/public/exports/*/download", "/api/v1/public/exports/*/download",
                                 // Step 6.2: bounce/complaint notices, authenticated by their HMAC signature.
                                 "/email/webhook/bounce", "/api/v1/email/webhook/bounce",
                                 "/whatsapp/webhook", "/api/v1/whatsapp/webhook",

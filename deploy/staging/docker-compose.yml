@@ -78,6 +78,13 @@ services:
       WHATSAPP_VERIFY_TOKEN: ${WHATSAPP_VERIFY_TOKEN}
       # Step 6.3: access-token lifetime with flag auth.refresh_tokens on (15 min); scripts/e2e-auth.sh shortens it.
       APP_SECURITY_JWT_ACCESSEXPIRATIONMS: ${STAGING_ACCESS_TOKEN_MS:-900000}
+      # Step 6.4: tenant exports go to the staging object storage (SeaweedFS, S3-compatible).
+      APP_STORAGE_TYPE: s3
+      APP_STORAGE_S3_ENDPOINT: http://object-storage:8333
+      APP_STORAGE_S3_BUCKET: ${S3_BUCKET}
+      APP_STORAGE_S3_ACCESS_KEY: ${S3_ACCESS_KEY}
+      APP_STORAGE_S3_SECRET_KEY: ${S3_SECRET_KEY}
+      APP_STORAGE_S3_PATH_STYLE: "true"
     volumes:
       - media-cache:/app/whatsapp-media-cache
     depends_on:

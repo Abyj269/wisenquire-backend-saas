@@ -82,6 +82,16 @@ public final class EndpointSpec {
     }
 
     /** CFG_SCOPE rows: each persona is refused on its own (home) data because it lacks the right. */
+    /**
+     * Module 03 P2: a write that stays ALLOWED for a SUSPENDED / PAST_DUE tenant (STATE rows expect success), e.g. the
+     * tenant export (a blocked tenant must still be able to take its data out).
+     */
+    public EndpointSpec allowedInAnyTenantState(String reason) {
+        this.allowedInAnyState = reason;
+        return this;
+    }
+    public String allowedInAnyState;
+
     public EndpointSpec deniedFor(Persona... refused) {
         for (Persona p : refused) extra.add(new Row(this, RowType.CFG_SCOPE, 'A', p, Slot.A1a, Outcome.DENIED, request, null));
         return this;

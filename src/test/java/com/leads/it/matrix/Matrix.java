@@ -98,7 +98,7 @@ public final class Matrix {
             // STATE (01 Part B item 2): the org's ORG_ADMIN on its own branch. Writes are blocked;
             // reads still work. Skipped where the spec cannot produce a successful call at all.
             if (spec.noAllowedReason == null && spec.personas.contains(Persona.ORG_ADMIN)) {
-                boolean write = !spec.key.startsWith("GET ");
+                boolean write = !spec.key.startsWith("GET ") && spec.allowedInAnyState == null;
                 rows.add(new Row(spec, RowType.STATE, 'S', Persona.ORG_ADMIN, Slot.S1a, write ? Outcome.TENANT_SUSPENDED : Outcome.ALLOWED, spec.request, null));
                 rows.add(new Row(spec, RowType.STATE, 'P', Persona.ORG_ADMIN, Slot.P1a, write ? Outcome.TENANT_PAST_DUE : Outcome.ALLOWED, spec.request, null));
             }

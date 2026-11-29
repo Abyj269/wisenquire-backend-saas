@@ -1,0 +1,5 @@
+[(${productName})]: your account is closed
+
+[(${organizationName})] is closed. Its data will be permanently deleted on [(${purgeDate})].
+Sign in before then to export your data, or contact us to reopen the account:
+[(${link})]

@@ -389,6 +389,121 @@ public class TenantFixture {
         });
     }
 
+    /** Module 03 P2: a pending invitation into branch {@code s} (agent role), valid 7 days. */
+    public Long freshInvitation(Slot s) {
+        return inTx(() -> {
+            em.createNativeQuery("INSERT INTO invitations (organization_id, email, role_id, company_ids, branch_ids, token_hash, expires_at) "
+                            + "VALUES (?, ?, ?, ?, ?, ?, NOW(6) + INTERVAL 7 DAY)")
+                    .setParameter(1, orgId.get(s.org())).setParameter(2, freshEmail(s))
+                    .setParameter(3, roleId.get(s.org() + ":" + Persona.AGENT_OWN_1))
+                    .setParameter(4, String.valueOf(companyId.get(s.company()))).setParameter(5, String.valueOf(branchId.get(s)))
+                    .setParameter(6, (java.util.UUID.randomUUID().toString() + java.util.UUID.randomUUID()).replace("-", ""))
+                    .executeUpdate();
+            return ((Number) em.createNativeQuery("SELECT LAST_INSERT_ID()").getSingleResult()).longValue();
+        });
+    }
+
+    /** Module 03 P2: an invitation's revoked/accepted state, for matrix probes. */
+    public String invitationState(Long id) {
+        return inTx(() -> String.valueOf(em.createNativeQuery("SELECT CONCAT(COALESCE(revoked_at,'-'),'|',COALESCE(accepted_at,'-')) FROM invitations WHERE id = ?")
+                .setParameter(1, id).getSingleResult()));
+    }
+
+    /** Module 03 P2: an organization's security_settings JSON, for matrix probes. */
+    public String securitySettings(char org) {
+        return inTx(() -> String.valueOf(em.createNativeQuery("SELECT COALESCE(security_settings, '-') FROM organizations WHERE id = ?")
+                .setParameter(1, orgId.get(org)).getSingleResult()));
+    }
+
+    /** Module 03 P2: a finished export of the org (no file), so GET …/exports/{exportId} has a record to read. */
+    public Long freshExport(char org) {
+        return inTx(() -> {
+            em.createNativeQuery("INSERT INTO organization_exports (organization_id, status, completed_at) VALUES (?, 'FAILED', NOW(6))")
+                    .setParameter(1, orgId.get(org)).executeUpdate();
+            return ((Number) em.createNativeQuery("SELECT LAST_INSERT_ID()").getSingleResult()).longValue();
+        });
+    }
+
+    /** Module 03 P2: no export of the org is pending, so POST …/exports can be called again (409 otherwise). */
+    public void clearOpenExports(char org) {
+        inTx(() -> em.createNativeQuery("UPDATE organization_exports SET status = 'FAILED', error = 'cleared by test' "
+                + "WHERE organization_id = ? AND status IN ('PENDING','RUNNING')").setParameter(1, orgId.get(org)).executeUpdate());
+    }
+
+    /**
+     * Module 03 P2: a throwaway organization with data across many tables (purge and export tests; A, B, S and P are
+     * shared by every IT and must never be purged). Returns the ids by name: org, role, company, branch, admin, agent,
+     * customer, lead, config, conversation, inboundMessage, outboundMessage, broadcast.
+     */
+    public Map<String, Long> disposableOrg(String label) {
+        return inTx(() -> {
+            int n = seq.incrementAndGet();
+            Map<String, Long> ids = new java.util.LinkedHashMap<>();
+            Organization org = persist(Organization.builder().name("IT Disposable " + label + " " + n).code("IT-DSP-" + n).build());
+            ids.put("org", org.getId());
+            Role adminRole = Role.builder().organization(org).roleName("IT DSP admin " + n).roleLevel(RoleLevel.ORGANIZATION).build();
+            for (String module : MODULES) adminRole.getPermissions().add(RolePermission.builder().role(adminRole).moduleName(module).canView(true).canAdd(true).build());
+            persist(adminRole);
+            Role agentRole = Role.builder().organization(org).roleName("IT DSP agent " + n).roleLevel(RoleLevel.BRANCH).build();
+            agentRole.setDataScope(DataScope.OWN);
+            agentRole.getPermissions().add(RolePermission.builder().role(agentRole).moduleName("LEADS").canView(true).build());
+            persist(agentRole);
+            ids.put("role", agentRole.getId());
+            Company company = persist(Company.builder().organization(org).name("IT DSP Company " + n).code("IT-DSP-C" + n).timezone("Asia/Kolkata").build());
+            ids.put("company", company.getId());
+            LeadStatus status = persist(LeadStatus.builder().company(company).statusName("New").statusCode("NEW").stageType(StageType.OPEN).isDefault(true).build());
+            LeadSource source = persist(LeadSource.builder().company(company).sourceName("Walk-in").sourceCode("WALKIN").build());
+            persist(LeadLostReason.builder().company(company).reasonText("Price").build());
+            persist(CompanyDeliverySettings.builder().company(company).deliveryModuleEnabled(true).build());
+            Branch branch = persist(Branch.builder().company(company).name("IT DSP Branch " + n).code("IT-DSP-B" + n).build());
+            ids.put("branch", branch.getId());
+            User admin = persist(User.builder().organization(org).role(adminRole).email("dsp-admin" + n + "@dsp.it.test")
+                    .password("{noop}not-used").firstName("DSP").lastName("Admin").build());
+            ids.put("admin", admin.getId());
+            org.setOwnerUser(admin); // the organizations <-> users cycle the purge must break
+            User agent = User.builder().organization(org).role(agentRole).email("dsp-agent" + n + "@dsp.it.test")
+                    .password("{noop}not-used").firstName("DSP").lastName("Agent").build();
+            agent.getAllowedCompanies().add(company);
+            agent.getAllowedBranches().add(branch);
+            ids.put("agent", persist(agent).getId());
+            String phone = phone();
+            Customer customer = persist(Customer.builder().organization(org).company(company).homeBranch(branch).name("IT DSP Customer")
+                    .mobileNumber(phone).mobileNormalized(PhoneNumberUtil.canonical(phone)).status(CustomerStatus.NEW).build());
+            ids.put("customer", customer.getId());
+            Lead lead = persist(Lead.builder().organization(org).company(company).branch(branch).customer(customer)
+                    .leadNumber("IT-DSP-LD-" + n).firstName("IT DSP Lead").phone(phone).source(source).status(status)
+                    .assignedTo(agent).build());
+            ids.put("lead", lead.getId());
+            WhatsAppConfiguration config = persist(WhatsAppConfiguration.builder().company(company).branch(branch)
+                    .displayPhoneNumber("+9714" + String.format("%07d", n)).phoneNumberId("it-dsp-pnid-" + n).wabaId("it-dsp-waba-" + n)
+                    .accessToken("it-dsp-secret-token").verifyToken("it-dsp-verify-" + n).build());
+            ids.put("config", config.getId());
+            WhatsAppConversation conv = persist(WhatsAppConversation.builder().company(company).branch(branch).lead(lead)
+                    .receivingPhoneNumberId("it-dsp-pnid-" + n).customerWaId(phone().substring(1)).customerName("IT DSP Chat")
+                    .assignedAgent(agent).build());
+            ids.put("conversation", conv.getId());
+            // Inbound: no sender, so only the conversation links it to the org (the purge must still find it).
+            ids.put("inboundMessage", persist(WhatsAppMessage.builder().conversation(conv).direction(MessageDirection.INBOUND)
+                    .status(MessageStatus.DELIVERED).bodyText("hello dsp").wamid("wamid.it.dsp.in." + n).build()).getId());
+            ids.put("outboundMessage", persist(WhatsAppMessage.builder().conversation(conv).direction(MessageDirection.OUTBOUND)
+                    .status(MessageStatus.SENT).bodyText("reply dsp").wamid("wamid.it.dsp.out." + n).sentByUser(agent).build()).getId());
+            ids.put("broadcast", persist(Broadcast.builder().company(company).branch(branch).whatsappConfiguration(config)
+                    .name("IT DSP Broadcast").templateName("hello_world").audienceType(BroadcastAudienceType.CUSTOM_NUMBERS).build()).getId());
+            em.flush();
+            // Tables without an entity here, or linked to their tenant without a foreign key.
+            em.createNativeQuery("INSERT INTO feature_flag_overrides (flag_key, organization_id, enabled, set_by, reason) VALUES ('own_scope.enforced', ?, 1, 'it', 'dsp')")
+                    .setParameter(1, org.getId()).executeUpdate();
+            em.createNativeQuery("INSERT INTO invitations (organization_id, email, role_id, token_hash, expires_at) VALUES (?, ?, ?, ?, NOW(6) + INTERVAL 7 DAY)")
+                    .setParameter(1, org.getId()).setParameter(2, "dsp-invite" + n + "@dsp.it.test").setParameter(3, agentRole.getId())
+                    .setParameter(4, (java.util.UUID.randomUUID().toString() + java.util.UUID.randomUUID()).replace("-", "")).executeUpdate();
+            em.createNativeQuery("INSERT INTO organization_lifecycle_events (organization_id, event, period_key) VALUES (?, 'IT', 'dsp')")
+                    .setParameter(1, org.getId()).executeUpdate();
+            em.createNativeQuery("INSERT INTO audit_log (organization_id, action, entity_type, outcome, http_status) VALUES (?, 'IT dsp', 'it', 'SUCCESS', 200)")
+                    .setParameter(1, org.getId()).executeUpdate();
+            return ids;
+        });
+    }
+
     /** An agent-like user in branch {@code s} (role = that org's AGENT_OWN_1 role). */
     public Long freshUser(Slot s) {
         return inTx(() -> {

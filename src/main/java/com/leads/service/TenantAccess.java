@@ -90,6 +90,18 @@ public class TenantAccess {
         if (SYSTEM_COMPANY.get() == null && !isSuper(user)) statusPolicy.enforce(org);
         return org;
     }
+    /**
+     * Module 03 P2: an org-level admin (or the super admin) of organization {@code id}, WITHOUT the D12 status check,
+     * for the tenant export: a suspended or trial-expired tenant must still be able to take its data out.
+     */
+    public Organization organizationAdminAnyStatus(Long id) {
+        Organization org = find(Organization.class, id);
+        User user = actor();
+        if (isSuper(user)) return org;
+        if (user.getOrganization() == null || !id.equals(user.getOrganization().getId())) throw denied();
+        if (user.getRole().getRoleLevel() != RoleLevel.ORGANIZATION) throw forbidden();
+        return org;
+    }
     public void organizationAdmin(Long id) {
         organization(id);
         User user = actor();

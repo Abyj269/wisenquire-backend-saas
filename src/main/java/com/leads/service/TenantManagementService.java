@@ -30,6 +30,7 @@ public class TenantManagementService {
     private final LeadSettingsService leadSettingsService;
     private final BranchTrustedIpRepository branchTrustedIpRepo;
     private final CompanyTimezones timezones;
+    private final com.leads.flags.FeatureFlags flags;
 
     // --- Organizations ---
     @Transactional(readOnly = true)
@@ -428,6 +429,11 @@ public class TenantManagementService {
         // Scope first (module 03 P1): the target organization, then the role, before anything else.
         if (!access.isSuper(access.actor())) access.organization(req.getOrganizationId());
         Organization org = req.getOrganizationId() != null ? orgRepo.findById(req.getOrganizationId()).orElse(null) : null;
+        // Module 03 P2: with tenant.invites_only on, users of the org join by invitation (they set their own
+        // password); the super admin may still create users directly (platform migrations).
+        if (org != null && !access.isSuper(access.actor()) && flags.isOn(com.leads.flags.FeatureFlag.TENANT_INVITES_ONLY, org.getId()))
+            throw new com.leads.exception.ApiException(com.leads.exception.ErrorCode.VALIDATION_FAILED,
+                    "Users of this organization join by invitation. Use Invite user instead.");
         Role role = scopedRole(req.getRoleId());
 
         Set<Company> companies = new LinkedHashSet<>();

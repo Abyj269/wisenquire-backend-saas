@@ -52,6 +52,7 @@ public class AuthService {
     private final com.leads.flags.FeatureFlags flags;
     private final RefreshTokenService refreshTokens;
     private final org.springframework.transaction.PlatformTransactionManager transactions;
+    private final com.leads.tenant.security.OrgSecuritySettings securitySettings;
 
     /** Module 02 P2: access-token lifetime with flag auth.refresh_tokens ON (owner: 15 minutes). */
     @Value("${app.security.jwt.access-expiration-ms:900000}")
@@ -110,11 +111,13 @@ public class AuthService {
 
         // IP restriction is an optional per-branch flag — it only applies at
         // all once at least one of the user's branches has it switched on.
-        List<Long> restrictedBranchIds = resolveIpRestrictedBranchIds(user);
+        // Module 03 P2: per-organization options (defaults = the behaviour below, unchanged).
+        var security = securitySettings.forLogin(user.getOrganization() == null ? null : user.getOrganization().getId());
+        List<Long> restrictedBranchIds = security.branchIpRestriction() ? resolveIpRestrictedBranchIds(user) : List.of();
         boolean ipCheckActive = !restrictedBranchIds.isEmpty();
         boolean clientIpTrusted = ipCheckActive && isIpTrusted(restrictedBranchIds, clientIp);
 
-        if (Boolean.TRUE.equals(user.getIsTrustedUser())) {
+        if (Boolean.TRUE.equals(user.getIsTrustedUser()) || (security.otpForAllUsers() && !Boolean.TRUE.equals(user.getIsSuperAdmin()))) {
             // A trusted user logging in from an already-permitted IP doesn't
             // need the extra OTP factor — the IP itself already vouches for
             // them. Only fall back to OTP when that isn't the case (including

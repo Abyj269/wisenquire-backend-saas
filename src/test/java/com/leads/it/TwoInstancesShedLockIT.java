@@ -74,6 +74,16 @@ class TwoInstancesShedLockIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void tenantLifecycleRunsOnce() throws Exception { // Step 6.4
+        firesOnce(ScheduledJob.TENANT_LIFECYCLE, com.leads.tenant.lifecycle.TenantLifecycleJob.class, com.leads.tenant.lifecycle.TenantLifecycleJob::run);
+    }
+
+    @Test
+    void tenantExportRunsOnce() throws Exception { // Step 6.4
+        firesOnce(ScheduledJob.TENANT_EXPORT, com.leads.tenant.data.TenantExports.class, com.leads.tenant.data.TenantExports::run);
+    }
+
+    @Test
     void emailOutboxRunsOnce() throws Exception { // Step 6.2
         firesOnce(ScheduledJob.EMAIL_OUTBOX, com.leads.mail.EmailOutbox.class, com.leads.mail.EmailOutbox::run);
     }

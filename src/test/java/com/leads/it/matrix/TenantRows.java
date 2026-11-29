@@ -126,7 +126,46 @@ final class TenantRows {
                     return withJson(put("/tenant/users/{id}", user), json("roleId", f.role(s.org(), Persona.AGENT_OWN_1), "firstName", "IT Renamed",
                             "email", f.state(User.class, user, User::getEmail),
                             "allowedCompanyIds", List.of(f.company(s)), "allowedBranchIds", List.of(f.branch(s))));
-                }).onlyFor(MANAGERS).deniedFor(AGENTS));
+                }).onlyFor(MANAGERS).deniedFor(AGENTS),
+
+                // ---- module 03 P2: invitations -----------------------------------------------------------
+                EndpointSpec.of("POST /tenant/invitations", BRANCH, (f, s, p) -> withJson(post("/tenant/invitations"), json(
+                        "organizationId", f.org(s.org()), "roleId", f.role(s.org(), Persona.AGENT_OWN_1), "email", f.freshEmail(s),
+                        "firstName", "IT Invited", "companyIds", List.of(f.company(s)), "branchIds", List.of(f.branch(s)))))
+                        .onlyFor(MANAGERS).deniedFor(AGENTS),
+                EndpointSpec.of("GET /tenant/invitations", ORG,
+                        (f, s, p) -> get("/tenant/invitations").param("organizationId", str(f.org(s.org()))))
+                        .onlyFor(MANAGERS).deniedFor(AGENTS),
+                EndpointSpec.of("DELETE /tenant/invitations/{id}", BRANCH, (f, s, p) -> {
+                    Long invitation = f.freshInvitation(s);
+                    p.watch(() -> f.invitationState(invitation));
+                    return delete("/tenant/invitations/{id}", invitation);
+                }).onlyFor(MANAGERS).deniedFor(AGENTS),
+
+                // ---- module 03 P2: organization security settings (org admin only) -----------------------
+                EndpointSpec.of("GET /tenant/organizations/{id}/security-settings", ORG,
+                        (f, s, p) -> get("/tenant/organizations/{id}/security-settings", f.org(s.org())))
+                        .onlyFor(Persona.ORG_ADMIN).deniedFor(Persona.COMPANY_MGR, Persona.BRANCH_MGR, Persona.AGENT_OWN_1),
+                EndpointSpec.of("PUT /tenant/organizations/{id}/security-settings", ORG, (f, s, p) -> {
+                    char org = s.org();
+                    p.watch(() -> f.securitySettings(org));
+                    // A no-op change (both options at their defaults), so allowed rows leave login behaviour as it is.
+                    return withJson(put("/tenant/organizations/{id}/security-settings", f.org(org)),
+                            json("branchIpRestriction", true, "otpForAllUsers", false));
+                }).onlyFor(Persona.ORG_ADMIN).deniedFor(Persona.COMPANY_MGR, Persona.BRANCH_MGR, Persona.AGENT_OWN_1),
+
+                // ---- module 03 P2: tenant export (org admin only; allowed while suspended / past due) ------
+                EndpointSpec.of("POST /tenant/organizations/{id}/exports", ORG, (f, s, p) -> {
+                    f.clearOpenExports(s.org()); // one open export per org: a repeated row must not get 409
+                    return post("/tenant/organizations/{id}/exports", f.org(s.org()));
+                }).onlyFor(Persona.ORG_ADMIN).deniedFor(Persona.COMPANY_MGR, Persona.BRANCH_MGR, Persona.AGENT_OWN_1)
+                        .allowedInAnyTenantState("a suspended or past-due tenant must still be able to export its data (doc 03 P2 item 4)"),
+                EndpointSpec.of("GET /tenant/organizations/{id}/exports", ORG,
+                        (f, s, p) -> get("/tenant/organizations/{id}/exports", f.org(s.org())))
+                        .onlyFor(Persona.ORG_ADMIN).deniedFor(Persona.COMPANY_MGR, Persona.BRANCH_MGR, Persona.AGENT_OWN_1),
+                EndpointSpec.of("GET /tenant/organizations/{id}/exports/{exportId}", ORG,
+                        (f, s, p) -> get("/tenant/organizations/{id}/exports/{exportId}", f.org(s.org()), f.freshExport(s.org())))
+                        .onlyFor(Persona.ORG_ADMIN).deniedFor(Persona.COMPANY_MGR, Persona.BRANCH_MGR, Persona.AGENT_OWN_1));
     }
 
     /** {@code TenantFixture.state} renders a null field as "null"; send a real JSON null instead (a "null" logo broke PDFs). */

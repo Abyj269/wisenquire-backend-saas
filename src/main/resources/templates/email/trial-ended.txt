@@ -1,0 +1,5 @@
+[(${productName})]: your trial has ended
+
+The trial of [(${organizationName})] has ended. You can still sign in, view and export your data, but changes are paused.
+Choose a plan to continue. If no plan is chosen, the account is closed on [(${closeDate})] and its data deleted 30 days later.
+[(${link})]

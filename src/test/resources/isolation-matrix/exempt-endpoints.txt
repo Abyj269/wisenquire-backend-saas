@@ -11,3 +11,6 @@ POST /public/password-reset  # public by design: always 202, never reveals wheth
 POST /public/password-reset/confirm  # public by design: authenticated by a single-use, 30-minute reset token (module 02 P2)
 POST /email/webhook/bounce  # public by design: authenticated by an HMAC-SHA256 signature over the body; off without a secret; no tenant data (Step 6.2)
 POST /public/csp-report  # public by design: browsers send CSP violation reports without credentials; always 204, rate-limited, stores origins and paths only, no tenant data (Step 6.3)
+GET /public/invitations/{token}  # public by design: the single-use invitation token is the credential; shows only that invitation (module 03 P2)
+POST /public/invitations/{token}  # public by design: accepting an invitation with its single-use token creates that one user (module 03 P2)
+GET /public/exports/{exportId}/download  # public by design: an HMAC-signed link valid 24 h is the credential; the org admin got it from GET /tenant/organizations/{id}/exports/{exportId} (module 03 P2)

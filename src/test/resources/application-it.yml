@@ -24,6 +24,10 @@ app:
       secret: 6b3f0c1e9a7d4f2b8c5e1a0d9f7b3c6e2a4d8f1b5c9e3a7d0f2b6c8e4a1d5f9b
     otp:
       expose-in-response: false
+  storage:
+    type: local
+    local:
+      dir: ${java.io.tmpdir}/wisenquire-it-files
 
 # Scheduled jobs would otherwise poll the test DB every 2 s and race the fixture.
 ads:
@@ -39,6 +43,16 @@ broadcast:
     page-size: 7
   # Module 16 P1: the recovery job is triggered by the tests themselves (BroadcastChunkedSendIT, TwoInstancesShedLockIT).
   recovery:
+    check-ms: 86400000
+    initial-delay-ms: 86400000
+# Step 6.4: the tenant jobs are triggered by the tests themselves; exports go to a temp folder.
+tenant:
+  lifecycle:
+    # Off: the fixture's org P is PAST_DUE and must stay so for the matrix STATE rows. Tests call runAt(...)
+    # with their own organizations; TwoInstancesShedLockIT still sees run() fire (it counts before this switch).
+    enabled: false
+    cron: "-"
+  export:
     check-ms: 86400000
     initial-delay-ms: 86400000
 # Step 6.2: the email-outbox job is triggered by the tests themselves.

@@ -10,6 +10,8 @@ Each scheduled job takes a lock in the `shedlock` table, so with several instanc
 | `ads-sync` | cron `ads.sync.cron` (hourly at :15) | 50 min / 1 min |
 | `broadcast-scheduler` | every `broadcast.scheduler.check-ms` (60 s) | 5 min / 10 s |
 | `broadcast-recovery` (module 16) | every `broadcast.recovery.check-ms` (60 s, first run after 60 s) | 5 min / 10 s |
+| `tenant-lifecycle` (module 03, Step 6.4) | cron `tenant.lifecycle.cron` (daily 03:15 Dubai); off with `TENANT_LIFECYCLE_ENABLED=false` | 2 h / 1 min |
+| `tenant-export` (module 03, Step 6.4) | every `tenant.export.check-ms` (30 s) | 2 h / 1 s |
 | `email-outbox` (module 02, Step 6.2) | every `email.outbox.check-ms` (10 s, first run after 10 s) | 5 min / 1 s |
 | `whatsapp-receipt-reconcile` | every `whatsapp.receipts.reconcile-ms` (2 s) | 1 min / 1 s |
 | `whatsapp-receipt-cleanup` | every `whatsapp.receipts.cleanup-ms` (1 h) | 30 min / 1 min |

@@ -1,0 +1,5 @@
+[(${productName})]: your account is suspended
+
+[(${organizationName})] is suspended because a payment is still overdue. You can still sign in, view and export your data, but changes are paused.
+Settle the payment, or contact billing, to restore the account:
+[(${link})]
