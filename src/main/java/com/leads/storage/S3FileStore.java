@@ -39,7 +39,12 @@ public class S3FileStore implements FileStore, AutoCloseable {
                 .region(Region.of(region))
                 .httpClient(UrlConnectionHttpClient.create())
                 .credentialsProvider(StaticCredentialsProvider.create(AwsBasicCredentials.create(accessKey, secretKey)))
-                .serviceConfiguration(S3Configuration.builder().pathStyleAccessEnabled(pathStyle).build());
+                // Plain uploads: no "aws-chunked" streaming signatures and no default trailing checksums (SDK 2.30+).
+                // Many S3-compatible stores (SeaweedFS on staging, older MinIO) store that framing as part of the
+                // file, which corrupted exports (found on staging, Step 6.4).
+                .requestChecksumCalculation(software.amazon.awssdk.core.checksums.RequestChecksumCalculation.WHEN_REQUIRED)
+                .responseChecksumValidation(software.amazon.awssdk.core.checksums.ResponseChecksumValidation.WHEN_REQUIRED)
+                .serviceConfiguration(S3Configuration.builder().pathStyleAccessEnabled(pathStyle).chunkedEncodingEnabled(false).build());
         if (endpoint != null && !endpoint.isBlank()) builder.endpointOverride(URI.create(endpoint));
         this.s3 = builder.build();
         this.bucket = bucket;

@@ -19,6 +19,8 @@ done
 MIG_EXIT="$(docker inspect -f '{{.State.ExitCode}}' "$MIG" 2>/dev/null || echo missing)"
 [[ "$MIG_EXIT" == 0 ]] || { echo "Flyway migrate step failed (exit $MIG_EXIT):" >&2; compose logs --tail 40 migrate >&2; exit 1; }
 wait_healthy api 420
+# nginx looks the API address up once at start: after the API container was recreated it would answer 502.
+compose restart frontend >/dev/null
 wait_healthy frontend 120
 echo
 echo "Staging is up:"
