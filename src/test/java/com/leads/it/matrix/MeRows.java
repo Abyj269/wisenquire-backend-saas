@@ -4,6 +4,7 @@ import java.util.List;
 
 import static com.leads.it.matrix.EndpointSpec.Scope.SELF;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 /**
  * The caller's own context (01 Part B item 4). Takes no ids, so there is nothing to point at
@@ -15,7 +16,10 @@ final class MeRows {
     static List<EndpointSpec> specs() {
         return List.of(EndpointSpec.of("GET /me/feature-flags", SELF, (f, s, p) -> get("/me/feature-flags")),
                 // Module 21 (Step 6.7): only my org's / plan's / everyone's announcements (targeting: PlatformToolsIT).
-                EndpointSpec.of("GET /me/announcements", SELF, (f, s, p) -> get("/me/announcements")));
+                EndpointSpec.of("GET /me/announcements", SELF, (f, s, p) -> get("/me/announcements")),
+                // Module 20 (Step 6.9a): the caller accepts the current Terms (recorded for the caller only; repeat-safe).
+                EndpointSpec.of("POST /me/legal-acceptances", SELF, (f, s, p) -> post("/me/legal-acceptances")
+                        .contentType("application/json").content("{\"documentIds\":[" + f.currentLegalDocument("TERMS") + "]}")));
     }
 
     private MeRows() { }

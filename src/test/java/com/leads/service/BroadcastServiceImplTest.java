@@ -33,6 +33,7 @@ class BroadcastServiceImplTest {
     @Mock TenantAccess access;
     @Mock AuthService authService;
     @Mock org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor broadcastExecutor;
+    @Mock com.leads.entitlement.CompanyEntitlements companyEntitlements; // module 20: trial limits (no-op mock)
     @InjectMocks BroadcastServiceImpl service;
 
     /** Module 16 part 2: a LEVEL caller (a mocked Long would otherwise be 0, i.e. "OWN user 0"). */

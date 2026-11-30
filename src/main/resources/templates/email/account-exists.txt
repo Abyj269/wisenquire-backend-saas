@@ -1,0 +1,7 @@
+[(${productName})]: you already have an account
+
+Someone (perhaps you) tried to sign up with this email address, but it already has an account.
+Sign in instead, or reset your password from the sign-in page if you have forgotten it:
+[(${link})]
+
+If this was not you, you can ignore this email; nothing was changed.

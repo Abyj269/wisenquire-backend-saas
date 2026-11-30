@@ -30,6 +30,8 @@ public class UserProfileDto {
     private com.leads.model.enums.DataScope dataScope;
     private List<CompanyScopeDto> allowedCompanies;
     private List<BranchScopeDto> allowedBranches;
+    /** Module 20 (Step 6.9a): legal documents to accept before using the app; the frontend blocks until done. */
+    private List<com.leads.signup.LegalService.PendingAcceptance> pendingAcceptances;
     private Map<String, PermissionSetDto> permissions; // moduleName -> {canView, canAdd, canEdit, canDelete, canExport, canApprove, canAssign, canPrint}
 
     @Getter

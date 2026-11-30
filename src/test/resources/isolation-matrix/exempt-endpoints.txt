@@ -38,3 +38,7 @@ PUT /platform/feature-flags/{key}/orgs/{orgId}  # platform realm (module 21): PL
 DELETE /platform/feature-flags/{key}/orgs/{orgId}  # platform realm (module 21): PLATFORM_ADMIN only, audited; PlatformToolsIT
 GET /platform/ai-rates  # platform realm (module 21): PLATFORM_ADMIN/FINANCE; PlatformToolsIT
 PUT /platform/ai-rates  # platform realm (module 21): PLATFORM_ADMIN only, audited; PlatformToolsIT
+POST /public/signup  # public by design (module 20): captcha + DB-backed limits; always the same 202 (never reveals an existing email); 404 while signup.public is off; SignupIT
+POST /public/signup/resend  # public by design (module 20): always 202, rate-limited per email and IP; SignupIT
+POST /public/verify-email  # public by design (module 20): the single-use 24 h token is the credential; creates a NEW org only, once; SignupIT
+GET /public/legal/{type}/current  # public by design (module 20): the published Terms / Privacy / DPA text, no tenant data; LegalAndTrialLimitsIT

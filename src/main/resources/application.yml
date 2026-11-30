@@ -84,6 +84,18 @@ app:
     # sender address instead. Defaults to spring.mail.username so providers
     # where username IS the sender address (Gmail) need no extra config.
     from-address: ${MAIL_FROM_ADDRESS:${spring.mail.username}}
+  # Module 20 (Step 6.9a): Cloudflare Turnstile on sign-up (owner decision). mode=disabled only for tests/local dev.
+  # Without a secret in turnstile mode, sign-up is refused. password-reset=true also protects the forgot-password form.
+  captcha:
+    mode: ${CAPTCHA_MODE:turnstile}
+    secret: ${TURNSTILE_SECRET:}
+    password-reset: ${CAPTCHA_PASSWORD_RESET:false}
+  signup:
+    mx-check: ${SIGNUP_MX_CHECK:true}
+    limits:
+      per-ip-per-day: ${SIGNUP_LIMIT_PER_IP:3}
+      per-network-per-day: ${SIGNUP_LIMIT_PER_NETWORK:10}
+      per-domain-per-day: ${SIGNUP_LIMIT_PER_DOMAIN:5}
   # Module 21 P2 (Step 6.6): the platform realm (/platform/**, flag platform.realm). Its tokens are signed with their own
   # key (Base64, at least 32 bytes, must differ from JWT_SECRET). Empty = platform logins are refused.
   platform:

@@ -435,6 +435,12 @@ public class TenantFixture {
      * shared by every IT and must never be purged). Returns the ids by name: org, role, company, branch, admin, agent,
      * customer, lead, config, conversation, inboundMessage, outboundMessage, broadcast.
      */
+    /** Module 20 (Step 6.9a): the id of the current version of a legal document type. */
+    public Long currentLegalDocument(String type) {
+        return inTx(() -> ((Number) em.createNativeQuery("SELECT id FROM legal_documents WHERE type = ? AND published_at <= NOW(6) "
+                + "ORDER BY published_at DESC, id DESC LIMIT 1").setParameter(1, type).getSingleResult()).longValue());
+    }
+
     private volatile Long legacySuperAdminId;
 
     /** Module 21 (Step 6.7): one tenant-realm super-admin (org-less, SUPER_ADMIN role), the user the bypass removal shuts out. */

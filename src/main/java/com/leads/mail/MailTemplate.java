@@ -18,7 +18,9 @@ public enum MailTemplate {
     /** Module 03 P2: the tenant-lifecycle job (trial ended, suspended after an overdue payment, closed before the purge). */
     TRIAL_ENDED("trial-ended", "Your trial has ended", List.of("organizationName", "closeDate", "link")),
     ACCOUNT_SUSPENDED("account-suspended", "Your account is suspended", List.of("organizationName", "link")),
-    ACCOUNT_CANCELLED("account-cancelled", "Your account is closed", List.of("organizationName", "purgeDate", "link"));
+    ACCOUNT_CANCELLED("account-cancelled", "Your account is closed", List.of("organizationName", "purgeDate", "link")),
+    /** Module 20 (Step 6.9a): someone signed up with an email that already has an account (the page never says so). */
+    ACCOUNT_EXISTS("account-exists", "You already have an account", List.of("link"));
 
     public final String file;
     public final String subject;

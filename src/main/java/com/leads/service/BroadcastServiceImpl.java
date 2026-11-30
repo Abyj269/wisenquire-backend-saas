@@ -35,6 +35,7 @@ public class BroadcastServiceImpl implements BroadcastService {
 
     private final BroadcastRepository broadcastRepo;
     private final BroadcastRecipientRepository recipientRepo;
+    private final com.leads.entitlement.CompanyEntitlements companyEntitlements;
     private final com.leads.common.db.LockClauseSupport lockClause;
     private final CompanyRepository companyRepo;
     private final BranchRepository branchRepo;
@@ -63,6 +64,7 @@ public class BroadcastServiceImpl implements BroadcastService {
 
         // F-1: company, branch and WhatsApp number must all be inside the caller's scope and belong together.
         Company company = access.company(request.getCompanyId());
+        companyEntitlements.requireBroadcast(company.getId()); // module 20: no broadcast on a trial until the business is verified
 
         Branch branch = null;
         if (request.getBranchId() != null) {
@@ -178,6 +180,7 @@ public class BroadcastServiceImpl implements BroadcastService {
         if (broadcast.getStatus() == BroadcastStatus.COMPLETED) {
             throw new IllegalStateException("Broadcast is already COMPLETED.");
         }
+        companyEntitlements.requireBroadcast(broadcast.getCompany().getId()); // module 20 (also stops a scheduled one)
         // Bounded queue (01 Part B item 6): refuse before any state change, so a full queue never
         // leaves a broadcast stuck in SENDING.
         if (broadcastExecutor.getThreadPoolExecutor().getQueue().remainingCapacity() == 0) {

@@ -45,6 +45,7 @@ public class InvitationService {
 
     private final TenantAccess access;
     private final DelegationPolicy delegation;
+    private final com.leads.entitlement.EntitlementService entitlements;
     private final EmailOutbox outbox;
     private final JdbcTemplate jdbc;
     private final UserRepository users;
@@ -94,6 +95,7 @@ public class InvitationService {
         for (Long id : nonNull(req.branchIds())) scopeBranches.add(access.branch(id));
         delegation.user(orgId, role, false, scopeCompanies, scopeBranches, null);
         if (users.existsByEmail(email)) throw new ApiException(ErrorCode.CONFLICT, "This email already has an account.");
+        entitlements.check(orgId, com.leads.entitlement.Metric.USERS, 1); // module 20: a trial organization has at most 3 users
 
         // A newer invitation replaces any pending one for the same address in this organization.
         jdbc.update("UPDATE invitations SET revoked_at = NOW(6) WHERE organization_id = ? AND email = ? AND accepted_at IS NULL AND revoked_at IS NULL",
@@ -203,6 +205,7 @@ public class InvitationService {
         Organization org = em.find(Organization.class, orgId);
         if (org == null || !Boolean.TRUE.equals(org.getIsActive())) throw validation(INVALID);
         statusPolicy.enforce(org, true); // a trial-expired or suspended organization cannot add users
+        entitlements.check(orgId, com.leads.entitlement.Metric.USERS, 1); // module 20: trial user limit, checked again at acceptance
         String email = (String) row.get("email");
         if (users.existsByEmail(email)) throw new ApiException(ErrorCode.CONFLICT, "This email already has an account. Sign in instead.");
 

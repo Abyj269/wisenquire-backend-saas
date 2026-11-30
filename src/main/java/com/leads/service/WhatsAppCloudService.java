@@ -45,6 +45,7 @@ import java.util.stream.Collectors;
 public class WhatsAppCloudService {
     private final TenantAccess access;
     private final WhatsAppReceiptService receipts;
+    private final com.leads.entitlement.CompanyEntitlements companyEntitlements;
     private final jakarta.persistence.EntityManager entityManager;
     private final org.springframework.transaction.PlatformTransactionManager transactions;
 
@@ -774,6 +775,9 @@ public class WhatsAppCloudService {
             if (!"TEMPLATE".equals(messageType)) WhatsAppMessagingPolicy.requireOpen(conversation);
         });
         if (target.existing() != null) return target.existing();
+        // Module 20: a template opens a business-initiated conversation; a flagged trial sends at most 50 a day.
+        if ("TEMPLATE".equals(messageType) && target.config() != null && target.config().getCompany() != null)
+            companyEntitlements.checkTemplateSend(target.config().getCompany().getId());
 
         // The live template is checked before anything is saved (a wrong template is a 400, not a FAILED message).
         com.fasterxml.jackson.databind.JsonNode liveTemplate = null;

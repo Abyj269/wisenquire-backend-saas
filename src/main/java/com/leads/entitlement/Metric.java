@@ -11,7 +11,9 @@ public enum Metric {
     WHATSAPP_NUMBERS("whatsapp_numbers"),
     AUTOMATIONS("automations"),
     BROADCASTS_PER_MONTH("broadcasts_per_month"),
-    STORAGE_MB("storage_mb");
+    STORAGE_MB("storage_mb"),
+    /** Module 20 (trial): template messages a day, in the company's timezone (a template opens a business-initiated conversation). */
+    WA_BUSINESS_INITIATED_PER_DAY("wa_business_initiated_per_day");
 
     public final String key;
 

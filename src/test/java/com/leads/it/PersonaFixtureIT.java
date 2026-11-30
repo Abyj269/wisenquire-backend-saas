@@ -88,7 +88,8 @@ class PersonaFixtureIT extends AbstractIntegrationTest {
         // Step 6.3: + POST /public/csp-report = 195. Step 6.4: + 11 (invitations 3 + 2 public, security settings 2,
         // exports 3 + 1 public download) = 206. Step 6.6: + 8 platform realm (exempt) + support-sessions = 215.
         // Step 6.7: + 16 platform (tenants 6, announcements 4, flags 4, AI rates 2; exempt) + GET /me/announcements = 232.
-        assertEquals(232, EndpointCatalog.discover(mappings).size());
+        // Step 6.9a: + 4 public sign-up / legal (exempt) + POST /me/legal-acceptances = 237.
+        assertEquals(237, EndpointCatalog.discover(mappings).size());
     }
 
 

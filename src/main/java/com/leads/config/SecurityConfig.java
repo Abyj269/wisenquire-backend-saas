@@ -108,6 +108,12 @@ public class SecurityConfig {
                                 "/public/password-reset/confirm", "/api/v1/public/password-reset/confirm",
                                 // Step 6.3: CSP violation reports from browsers (always 204, rate-limited, no tenant data).
                                 "/public/csp-report", "/api/v1/public/csp-report",
+                                // Module 20 (Step 6.9a): self-signup (captcha + limits; 404 while signup.public is off), email
+                                // verification (single-use token) and the current legal texts.
+                                "/public/signup", "/api/v1/public/signup",
+                                "/public/signup/resend", "/api/v1/public/signup/resend",
+                                "/public/verify-email", "/api/v1/public/verify-email",
+                                "/public/legal/*/current", "/api/v1/public/legal/*/current",
                                 // Module 03 P2: open / accept an invitation (authenticated by the single-use token).
                                 "/public/invitations/*", "/api/v1/public/invitations/*",
                                 // Module 03 P2: tenant export download (the HMAC-signed, 24 h link is the credential).

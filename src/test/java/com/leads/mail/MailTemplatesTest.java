@@ -20,7 +20,7 @@ class MailTemplatesTest {
 
     @Test
     void allTemplatesRenderHtmlAndText() {
-        assertEquals(10, MailTemplate.values().length);
+        assertEquals(11, MailTemplate.values().length);
         for (MailTemplate t : MailTemplate.values()) {
             MailProvider.OutgoingMail m = renderer.render("someone@example.test", t, sample(t));
             assertEquals(t.subject, m.subject());

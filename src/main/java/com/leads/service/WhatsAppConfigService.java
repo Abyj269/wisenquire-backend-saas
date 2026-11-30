@@ -21,6 +21,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class WhatsAppConfigService {
     private final TenantAccess access;
+    private final com.leads.entitlement.CompanyEntitlements companyEntitlements;
 
     private final WhatsAppConfigurationRepository configRepo;
     private final BranchRepository branchRepo;
@@ -57,6 +58,7 @@ public class WhatsAppConfigService {
         boolean isNew = req.getId() == null;
         WhatsAppConfiguration config;
         if (isNew) {
+            companyEntitlements.checkNewWhatsAppNumber(company.getId()); // module 20: a trial has one WhatsApp number
             config = WhatsAppConfiguration.builder().branch(branch).company(company).build();
         } else {
             config = configRepo.findById(req.getId())

@@ -21,14 +21,17 @@ public class PasswordResetController {
 
     private final PasswordResetService resets;
     private final ClientIpResolver clientIp;
+    private final com.leads.signup.CaptchaVerifier captcha;
 
-    public record ResetRequest(String email) { }
+    public record ResetRequest(String email, String captchaToken) { }
     public record ResetConfirm(String token, String newPassword) { }
 
     @PostMapping
     @Operation(summary = "Request a password reset link", description = "Always 202, whether or not the email belongs to an account. "
             + "If it does, a single-use link valid for 30 minutes is emailed.")
     public ResponseEntity<Void> request(@RequestBody(required = false) ResetRequest body, HttpServletRequest http) {
+        // Module 20: Turnstile on password reset only when app.captcha.password-reset=true (default off = as before).
+        captcha.verifyForPasswordReset(body == null ? null : body.captchaToken(), clientIp.resolve(http));
         resets.request(body == null ? null : body.email(), clientIp.resolve(http));
         return ResponseEntity.accepted().build();
     }

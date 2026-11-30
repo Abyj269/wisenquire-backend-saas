@@ -55,6 +55,12 @@ public class AuthService {
     private final com.leads.tenant.security.OrgSecuritySettings securitySettings;
     private final com.leads.platform.LegacySuperAdmin legacySuper;
     private final org.springframework.jdbc.core.JdbcTemplate jdbc;
+    private final com.leads.signup.LegalService legal;
+
+    /** Module 20 (Step 6.9a): the login answer for a user who just finished sign-up (same rules as a password login). */
+    public AuthResponse sessionFor(User user, String clientIp) {
+        return buildTokenResponse(user, clientIp);
+    }
 
     /** Module 02 P2: access-token lifetime with flag auth.refresh_tokens ON (owner: 15 minutes). */
     @Value("${app.security.jwt.access-expiration-ms:900000}")
@@ -386,6 +392,8 @@ public class AuthService {
                 .roleName(role.getRoleName())
                 .roleLevel(role.getRoleLevel())
                 .dataScope(role.getDataScope() == null ? com.leads.model.enums.DataScope.LEVEL : role.getDataScope())
+                // Module 20: legal versions this user must (re-)accept before using the app (empty unless one requires it).
+                .pendingAcceptances(legal.pendingFor(user))
                 .allowedCompanies(companies)
                 .allowedBranches(branches)
                 .permissions(permissions)

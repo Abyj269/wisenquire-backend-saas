@@ -31,6 +31,7 @@ public class TenantManagementService {
     private final BranchTrustedIpRepository branchTrustedIpRepo;
     private final CompanyTimezones timezones;
     private final com.leads.flags.FeatureFlags flags;
+    private final com.leads.entitlement.EntitlementService entitlements;
 
     // --- Organizations ---
     @Transactional(readOnly = true)
@@ -434,6 +435,8 @@ public class TenantManagementService {
         if (org != null && !access.isSuper(access.actor()) && flags.isOn(com.leads.flags.FeatureFlag.TENANT_INVITES_ONLY, org.getId()))
             throw new com.leads.exception.ApiException(com.leads.exception.ErrorCode.VALIDATION_FAILED,
                     "Users of this organization join by invitation. Use Invite user instead.");
+        // Module 20: a flagged trial organization has at most 3 users (no-op for everyone else).
+        if (org != null) entitlements.check(org.getId(), com.leads.entitlement.Metric.USERS, 1);
         Role role = scopedRole(req.getRoleId());
 
         Set<Company> companies = new LinkedHashSet<>();

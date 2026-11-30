@@ -13,9 +13,14 @@ public class UnlimitedEntitlements implements EntitlementService {
 
     @Configuration
     static class DefaultEntitlements {
-        /** Replaced automatically when module 22 registers its own EntitlementService bean. */
+        /**
+         * Module 20 (Step 6.9a): unlimited for every organization except flagged TRIAL ones ({@link TrialEntitlements}).
+         * Replaced automatically when module 22 registers its own EntitlementService bean.
+         */
         @Bean
         @ConditionalOnMissingBean(EntitlementService.class)
-        EntitlementService unlimitedEntitlements() { return new UnlimitedEntitlements(); }
+        EntitlementService defaultEntitlements(org.springframework.jdbc.core.JdbcTemplate jdbc, com.leads.flags.FeatureFlags flags, java.time.Clock clock) {
+            return new TrialEntitlements(jdbc, flags, clock);
+        }
     }
 }

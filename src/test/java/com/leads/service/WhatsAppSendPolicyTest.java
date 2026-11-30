@@ -29,6 +29,7 @@ class WhatsAppSendPolicyTest {
     @Mock SimpMessagingTemplate messagingTemplate;
     /** S3-d (module 12): the sends run their own short transactions through this manager. */
     @Mock org.springframework.transaction.PlatformTransactionManager transactions;
+    @Mock com.leads.entitlement.CompanyEntitlements companyEntitlements; // module 20: trial limits (no-op mock)
     @InjectMocks WhatsAppCloudService service;
     WhatsAppConversation conversation;
 

@@ -18,6 +18,11 @@ spring:
     out-of-order: true
 
 app:
+  # Module 20: no Turnstile call and no DNS in tests (CaptchaVerifierTest covers the call; SignupIT the rules).
+  captcha:
+    mode: disabled
+  signup:
+    mx-check: false
   # Module 21: a test-only platform signing key (never used outside the IT profile).
   platform:
     # The MFA path stays tested; PlatformRealmIT also covers password-only login (the production default).

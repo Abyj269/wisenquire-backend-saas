@@ -44,6 +44,8 @@ public enum FeatureFlag {
     /** Module 21 P2 (V92): platform realm (/platform/** login with TOTP, impersonation). Platform-wide; default OFF = /platform/** is 404. */
     PLATFORM_REALM("platform.realm", false, "module-21", "2027-12-31"),
     SIGNUP_PUBLIC("signup.public", true, "module-20", "2028-06-30"),
+    /** Module 20 P2 (V89): the confirmed trial limits for TRIAL orgs; on per org for self-signups. Default OFF = no limits, as before. */
+    ENTITLEMENTS_TRIAL_LIMITS("entitlements.trial_limits", false, "module-20", "2028-06-30"),
     WA_COST_DISPLAY("wa.cost_display", true, "module-23", "2028-06-30"),
     WA_TENANT_SEND_LIMIT("wa.tenant_send_limit", true, "module-23", "2028-06-30"),
     BILLING_ENFORCE("billing.enforce", true, "module-22", "2028-06-30"),

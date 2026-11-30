@@ -43,7 +43,7 @@ public class PlatformTenantService {
 
     static final int DEFAULT_TRIAL_DAYS = 14;
     /** Every permission module an org admin gets full rights on (the same names the role editor uses). */
-    static final List<String> ORG_ADMIN_MODULES = List.of("LEADS", "CUSTOMERS", "BROADCASTS", "WHATSAPP_LIVE_CHAT", "REPORTS_ANALYTICS",
+    public static final List<String> ORG_ADMIN_MODULES = List.of("LEADS", "CUSTOMERS", "BROADCASTS", "WHATSAPP_LIVE_CHAT", "REPORTS_ANALYTICS",
             "QUOTATIONS", "DELIVERIES", "LEAD_SETTINGS", "PRODUCT_CATALOG", "WHATSAPP_TEMPLATES", "AI_ASSISTANT", "COMPANY_BRANCH_SETTINGS",
             "ROLE_PERMISSION_MANAGEMENT", "USER_MANAGEMENT", "WHATSAPP_AUTOMATIONS", "AI_SETTINGS");
     private static final Pattern EMAIL = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
