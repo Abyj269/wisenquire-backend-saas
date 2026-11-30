@@ -35,6 +35,7 @@ class LegalAndTrialLimitsIT extends AbstractIntegrationTest {
     @Autowired FeatureFlags flags;
     @Autowired JwtTokenProvider jwt;
     @Autowired CompanyEntitlements companyEntitlements;
+    @Autowired com.leads.entitlement.PlanEntitlements planEntitlements;
     @Autowired jakarta.persistence.EntityManager em;
 
     private String tokenOf(long userId) {
@@ -130,6 +131,7 @@ class LegalAndTrialLimitsIT extends AbstractIntegrationTest {
 
         assertThrows(FeatureNotInPlanException.class, () -> companyEntitlements.requireBroadcast(company));
         jdbc.update("UPDATE organizations SET business_verified_at = NOW(6) WHERE id = ?", d.get("org"));
+        planEntitlements.evict(d.get("org")); // module 22: the platform's verify button clears the 60 s cache; this test writes the row directly
         companyEntitlements.requireBroadcast(company); // verified: broadcasts allowed
     }
 

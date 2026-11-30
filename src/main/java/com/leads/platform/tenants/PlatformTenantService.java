@@ -54,6 +54,8 @@ public class PlatformTenantService {
     private final PlatformAudit audit;
     private final OrgSecuritySettings securitySettings;
     private final Clock clock;
+    private final com.leads.entitlement.SubscriptionService subscriptions;
+    private final com.leads.entitlement.PlanEntitlements planEntitlements;
 
     public record CreateTenant(String name, String code, String subscriptionPlan, String status, Integer trialDays,
                                String ownerEmail, String ownerFirstName, String ownerLastName) { }
@@ -133,6 +135,11 @@ public class PlatformTenantService {
                     + "VALUES (?, ?, b'1', b'1', b'1', b'1', b'1', b'1', b'1', b'1')", roleId, module);
         }
         long invitationId = invitations.inviteOwner(orgId, roleId, ownerEmail, req.ownerFirstName(), req.ownerLastName(), "WiseNquire");
+        // Module 22 (Step 7.1): TRIAL for a trial, the named plan when it exists, else LEGACY (no limits).
+        String planCode = trial ? com.leads.entitlement.PlanEntitlements.TRIAL
+                : !jdbc.queryForList("SELECT id FROM plans WHERE code = ?", plan).isEmpty() ? plan : com.leads.entitlement.PlanEntitlements.LEGACY;
+        LocalDateTime trialEnd = trial ? jdbc.queryForObject("SELECT trial_ends_at FROM organizations WHERE id = ?", LocalDateTime.class, orgId) : null;
+        subscriptions.assign(orgId, planCode, null, trialEnd, null);
         audit.record(orgId, me.id(), "POST /platform/tenants", "organization", orgId,
                 Map.of("name", name, "code", code, "status", status, "plan", plan, "ownerEmail", ownerEmail));
         return new Created(detail(orgId), invitationId);
@@ -187,6 +194,7 @@ public class PlatformTenantService {
             default -> throw validation("action must be SUSPEND, REACTIVATE or EXTEND_TRIAL.");
         }
         audit.record(orgId, me.id(), "POST /platform/tenants/{id}/status", "organization", orgId, details);
+        planEntitlements.evict(orgId); // module 22: the trial limits depend on the status
         return detail(orgId);
     }
 
@@ -204,6 +212,7 @@ public class PlatformTenantService {
         details.put("verified", req.verified());
         details.put("note", note);
         audit.record(orgId, me.id(), "POST /platform/tenants/{id}/business-verification", "organization", orgId, details);
+        planEntitlements.evict(orgId); // module 22: a verified trial may broadcast at once
         return detail(orgId);
     }
 

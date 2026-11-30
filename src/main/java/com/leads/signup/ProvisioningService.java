@@ -66,6 +66,7 @@ public class ProvisioningService {
     private final FeatureFlags flags;
     private final JdbcTemplate jdbc;
     private final CompanyClock clock;
+    private final com.leads.entitlement.SubscriptionService subscriptions;
 
     public record Request(String orgName, String firstName, String lastName, String email, String passwordHash, String phone,
                           String country, String stateCode, String gstin, String timezone) { }
@@ -133,6 +134,10 @@ public class ProvisioningService {
 
         jdbc.update("INSERT INTO organization_billing_basics (organization_id, country, state_code, gstin) VALUES (?,?,?,?)",
                 org.getId(), r.country(), r.stateCode(), r.gstin());
+        // Module 22 (Step 7.1): the seeded TRIAL plan (its entitlements are the confirmed trial limits).
+        String cur = currencyOf(r.country());
+        subscriptions.assign(org.getId(), com.leads.entitlement.PlanEntitlements.TRIAL, "TRIALING", org.getTrialEndsAt(),
+                cur.equals("INR") || cur.equals("AED") ? cur : null);
         return new Provisioned(org.getId(), company.getId(), branch.getId(), owner.getId());
     }
 

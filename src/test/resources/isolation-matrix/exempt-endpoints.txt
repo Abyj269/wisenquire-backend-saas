@@ -42,3 +42,10 @@ POST /public/signup  # public by design (module 20): captcha + DB-backed limits;
 POST /public/signup/resend  # public by design (module 20): always 202, rate-limited per email and IP; SignupIT
 POST /public/verify-email  # public by design (module 20): the single-use 24 h token is the credential; creates a NEW org only, once; SignupIT
 GET /public/legal/{type}/current  # public by design (module 20): the published Terms / Privacy / DPA text, no tenant data; LegalAndTrialLimitsIT
+GET /platform/plans  # platform realm (module 22): PLATFORM_ADMIN/FINANCE/SUPPORT; no tenant data; EntitlementServiceIT
+PUT /platform/plans/{code}/entitlements/{key}  # platform realm (module 22): PLATFORM_ADMIN/FINANCE, audited; EntitlementServiceIT
+POST /platform/plans/{code}/prices  # platform realm (module 22): PLATFORM_ADMIN/FINANCE, audited; EntitlementServiceIT
+GET /platform/tenants/{id}/entitlements  # platform realm (module 22): PLATFORM_ADMIN/FINANCE/SUPPORT; EntitlementServiceIT
+PUT /platform/tenants/{id}/entitlement-overrides/{key}  # platform realm (module 22): PLATFORM_ADMIN/FINANCE, audited; EntitlementServiceIT
+DELETE /platform/tenants/{id}/entitlement-overrides/{key}  # platform realm (module 22): PLATFORM_ADMIN/FINANCE, audited; EntitlementServiceIT
+PUT /platform/tenants/{id}/subscription  # platform realm (module 22): PLATFORM_ADMIN/FINANCE, audited; EntitlementServiceIT

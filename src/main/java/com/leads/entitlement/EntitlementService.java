@@ -10,7 +10,7 @@ package com.leads.entitlement;
  *   <li>{@link #consume} / {@link #release}: reserve and give back {@code n} units. Implementations
  *       must not hold a row lock across an external call (CLAUDE.md rule 2).</li>
  * </ul>
- * Until module 22 the only implementation is {@link UnlimitedEntitlements}.
+ * Module 22 (Step 7.1): {@link PlanEntitlements} (plan data; shadow mode while billing.enforce is off).
  */
 public interface EntitlementService {
     void require(long organizationId, Feature feature);

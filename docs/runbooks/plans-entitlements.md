@@ -1,0 +1,92 @@
+# Plans and entitlements (module 22, Step 7.1)
+
+## What exists
+- **V95 tables:**
+  - `plans`;
+  - `plan_prices` (INR, AED; monthly and yearly; a new row per change, from `valid_from`);
+  - `plan_entitlements` (FEATURE `enabled` / LIMIT `limit_value`, where NULL = unlimited);
+  - `subscriptions` (one per org);
+  - `organization_entitlement_overrides`;
+  - `usage_counters`;
+  - `entitlement_shadow_events`.
+- **Seeded plans:**
+
+  | Code | Price / month (INR, AED) | Limits | Features |
+  |---|---|---|---|
+  | `TRIAL` | — | 14 days; 3 users; 1 WhatsApp number; 50 template messages a day | No broadcast until verified |
+  | `LEGACY` | — | none | Everything on |
+  | `STARTER` (**DRAFT**) | ₹1,499 / AED 99 | 5 users, 1 company, 2 branches, 1 number; broadcasts 2,000 recipients a month, 2 active; 5 automations; 200k AI tokens a month; 1 ad connection; 5 GB storage | No deliveries, no advanced reports |
+  | `GROWTH` (**DRAFT**) | ₹3,999 / AED 249 | 15 users, 2 companies, 5 branches, 3 numbers; broadcasts 15,000 a month, 5 active; 25 automations; 1M AI tokens; 3 ad connections; 20 GB | Everything on |
+  | `BUSINESS` (**DRAFT**) | ₹9,999 / AED 599 | 50 users, 5 companies, 20 branches, 10 numbers; broadcasts 100,000 a month, 20 active; 100 automations; 5M AI tokens; 10 ad connections; 100 GB | Everything on |
+
+  - Yearly price = 10 × monthly.
+  - Prices exclude GST / VAT.
+  - Owner decision 2026-11-30: the three paid plans are drafts. Change them in the platform console (FINANCE) or with
+    the endpoints below before launch.
+- **Migration:** every organization that existed at V95 got a subscription: TRIAL orgs → TRIAL, everyone else →
+  LEGACY. **Existing clients are unchanged.**
+
+## How an entitlement is decided (`PlanEntitlements`)
+1. **Order:** the org's override, then its subscription's plan, then **deny**, for a key the plan lacks.
+   - An org without a subscription row counts as TRIAL while its status is TRIAL, and LEGACY otherwise.
+2. **Enforcement:**
+   - **Enforced** when flag `billing.enforce` is on for the org, or for the confirmed trial limits. Those apply to plan
+     TRIAL with org status TRIAL and flag `entitlements.trial_limits` on, exactly as in module 20.
+   - **Otherwise shadow mode:** the call goes ahead, and the would-be block is:
+     - logged (`Entitlement shadow block: org … plan … key …`);
+     - counted (Micrometer `entitlement.shadow.blocks{key,plan}`);
+     - stored in `entitlement_shadow_events`.
+3. **A verified trial** (module 21's business-verification toggle) may broadcast.
+4. **Counting:**
+   - **Metered** (`broadcast_recipients_month`, `ai_tokens_month`, `broadcasts_per_month`, `storage_mb`):
+     `usage_counters`, per calendar month in the org's first company's timezone (`'ALL'` for storage). `consume` is
+     one conditional UPDATE, so concurrent calls never pass the limit.
+   - **Everything else is counted live:** users, companies, branches, WhatsApp numbers, active automations, active
+     broadcasts, ad connections, and template messages today.
+5. **Cache:** 60 s per org. Platform changes clear it on the instance that made them; other instances catch up within
+   60 s.
+6. **Wiring:** checks are wired today for users, WhatsApp numbers, template sends and broadcasts (module 20). The other
+   modules are wired in Steps 7.6–7.7.
+
+## Shadow-mode report (before switching enforcement on)
+```sql
+SELECT entitlement_key, COUNT(*) AS blocks, COUNT(DISTINCT organization_id) AS orgs, MAX(at) AS last
+FROM entitlement_shadow_events WHERE at > NOW() - INTERVAL 30 DAY GROUP BY entitlement_key ORDER BY blocks DESC;
+```
+- Per tenant: `GET /platform/tenants/{id}/entitlements` shows `shadowBlocksLast30Days`.
+
+## Switch enforcement on (per org; Step 7.8 does it on staging)
+- **On:**
+  ```sql
+  INSERT INTO feature_flag_overrides (flag_key, organization_id, enabled, set_by, reason)
+  VALUES ('billing.enforce', <org>, 1, 'ops', 'enforce plan') ON DUPLICATE KEY UPDATE enabled = 1;
+  ```
+- **Rollback:** delete the override. It applies within 60 s, or restart the API.
+- **Before switching on for an existing client:** move them off LEGACY onto a real plan, or keep LEGACY (it never
+  blocks).
+
+## Platform endpoints (`/platform/**`)
+
+| Endpoint | Who | What |
+|---|---|---|
+| `GET /platform/plans` | SUPPORT, FINANCE, ADMIN | Plans with current prices, entitlements and subscriber counts |
+| `PUT /platform/plans/{code}/entitlements/{key}` | FINANCE, ADMIN | Feature `{enabled}`, or limit `{limit}` / `{unlimited:true}`. Applies to every subscriber |
+| `POST /platform/plans/{code}/prices` | FINANCE, ADMIN | `{currency, priceMonthly, priceYearly, validFrom?}` |
+| `GET /platform/tenants/{id}/entitlements` | SUPPORT, FINANCE, ADMIN | Plan, features, limits with use, overrides, shadow blocks |
+| `PUT` / `DELETE /platform/tenants/{id}/entitlement-overrides/{key}` | FINANCE, ADMIN | Per-org exception (a reason is required) |
+| `PUT /platform/tenants/{id}/subscription` | FINANCE, ADMIN | `{planCode, status?, periodEnd?, currency?, reason}`. Payment and invoices come in Step 7.2 |
+
+- Keys are code-owned: the `Feature` enum names and the `Metric` keys. An unknown key gets 404.
+- Every change is in `audit_log` (`impersonated_by` = the platform user).
+
+## Tenant endpoint
+- `GET /me/entitlements` returns:
+  - the plan;
+  - the subscription status and trial end;
+  - `enforced`;
+  - `features`;
+  - `limits` (`limit`, null = unlimited, and `used`).
+
+  The frontend's `*appHasFeature` and usage meters use it (Step 7.3).
+- **New tenants:** self-signup gets TRIAL. `POST /platform/tenants` gets TRIAL, the named plan when it exists, or
+  LEGACY. `organizations.subscription_plan` is kept equal to the plan code, for plan-targeted announcements.

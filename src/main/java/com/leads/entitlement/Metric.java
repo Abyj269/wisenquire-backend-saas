@@ -13,7 +13,30 @@ public enum Metric {
     BROADCASTS_PER_MONTH("broadcasts_per_month"),
     STORAGE_MB("storage_mb"),
     /** Module 20 (trial): template messages a day, in the company's timezone (a template opens a business-initiated conversation). */
-    WA_BUSINESS_INITIATED_PER_DAY("wa_business_initiated_per_day");
+    WA_BUSINESS_INITIATED_PER_DAY("wa_business_initiated_per_day"),
+    /** Module 22 (Step 7.1): broadcast recipients a month (metered: consume/release). */
+    BROADCAST_RECIPIENTS_MONTH("broadcast_recipients_month"),
+    /** Scheduled or sending broadcasts at the same time. */
+    BROADCAST_ACTIVE_PER_ORG("broadcast_active_per_org"),
+    /** AI tokens a month (metered). */
+    AI_TOKENS_MONTH("ai_tokens_month"),
+    /** Active ad-account connections. */
+    AD_CONNECTIONS("ad_connections");
+
+    /** Metered limits are counted in usage_counters (consume/release); the others are counted live from the data. */
+    public boolean metered() {
+        return this == BROADCAST_RECIPIENTS_MONTH || this == AI_TOKENS_MONTH || this == BROADCASTS_PER_MONTH || this == STORAGE_MB;
+    }
+
+    /** Monthly counters reset each calendar month (the company's timezone); the others never reset. */
+    public boolean monthly() {
+        return this == BROADCAST_RECIPIENTS_MONTH || this == AI_TOKENS_MONTH || this == BROADCASTS_PER_MONTH;
+    }
+
+    public static java.util.Optional<Metric> byKey(String key) {
+        for (Metric m : values()) if (m.key.equals(key)) return java.util.Optional.of(m);
+        return java.util.Optional.empty();
+    }
 
     public final String key;
 

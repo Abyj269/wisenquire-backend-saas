@@ -85,7 +85,8 @@ Defaults are the `feature_flags.enabled_default` values shipped by the migration
 | `platform.realm` | OFF | OFF (e2e-platform.sh turns it ON during its run) | module-21 | 2027-12-31 | Step 6.6 (6.7: also switches the legacy super-admin off) | `/platform/**` console and support sessions; legacy tenant super-admin shut out unless break-glass. Platform-wide (global default only; SQL only, the console refuses to change it) |
 | `signup.public` | OFF | OFF (e2e-signup.sh turns it ON during its run) | module-20 | 2028-06-30 | Step 6.9a | public self-signup (`/public/signup`, `/public/verify-email`). Keep OFF in prod until billing (Phase 3), per-tenant keys (module 11, moved to Phase 3), the real legal texts and the Turnstile key pair are live |
 | `entitlements.trial_limits` | OFF | OFF; ON per org for every self-signup tenant (set by provisioning) | module-20 | 2028-06-30 | Step 6.9a | trial limits for TRIAL orgs: 3 users, 1 WhatsApp number, 50 template messages a day, no broadcast until verified |
-| `billing.enforce`, `billing.einvoice` | OFF | OFF | module-22 | 2028-06-30 | not yet (Phase 3) | entitlements enforced / India e-invoicing |
+| `billing.enforce` | OFF | OFF (Step 7.8 turns it on per org) | module-22 | 2028-06-30 | Step 7.1 (shadow mode while OFF) | plan entitlements enforced for the org; OFF = would-be blocks only logged (`entitlement_shadow_events`); the trial limits stay enforced via `entitlements.trial_limits` (`plans-entitlements.md`) |
+| `billing.einvoice` | OFF | OFF | module-22 | 2028-06-30 | not yet (Phase 3) | India e-invoicing |
 | `wa.cost_display`, `wa.tenant_send_limit` | OFF | OFF | module-23 | 2028-06-30 | not yet (Phase 3) | WhatsApp cost display / tenant send limit |
 | `branding.runtime` | OFF | OFF | module-24 | 2028-06-30 | not yet (Phase 4) | runtime per-tenant branding |
 

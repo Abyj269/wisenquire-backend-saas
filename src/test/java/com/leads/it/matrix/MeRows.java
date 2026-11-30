@@ -18,6 +18,8 @@ final class MeRows {
                 // Module 21 (Step 6.7): only my org's / plan's / everyone's announcements (targeting: PlatformToolsIT).
                 EndpointSpec.of("GET /me/announcements", SELF, (f, s, p) -> get("/me/announcements")),
                 // Module 20 (Step 6.9a): the caller accepts the current Terms (recorded for the caller only; repeat-safe).
+                // Module 22 (Step 7.1): my organization's plan and limits (no ids; per-org content: EntitlementServiceIT).
+                EndpointSpec.of("GET /me/entitlements", SELF, (f, s, p) -> get("/me/entitlements")),
                 EndpointSpec.of("POST /me/legal-acceptances", SELF, (f, s, p) -> post("/me/legal-acceptances")
                         .contentType("application/json").content("{\"documentIds\":[" + f.currentLegalDocument("TERMS") + "]}")));
     }
