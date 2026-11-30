@@ -23,15 +23,16 @@ public class PlatformAuthController {
     private final ClientIpResolver clientIp;
 
     @PostMapping("/auth/login")
-    @Operation(summary = "Step 1: email and password", description = "Returns a challenge (5 minutes, 5 attempts). At the first login "
-            + "(no MFA yet) it also returns a new TOTP secret and its otpauth:// link for an authenticator app. 401 for a wrong email or password; "
+    @Operation(summary = "Sign in: email and password", description = "MFA off (app.platform.mfa.required=false, the default for now): "
+            + "returns the platform token in session (mfaRequired=false). MFA on: returns a challenge (5 minutes, 5 attempts) for POST "
+            + "/platform/auth/mfa; at the first login also a new TOTP secret and its otpauth:// link. 401 for a wrong email or password; "
             + "404 FEATURE_DISABLED while flag platform.realm is off.")
     public ResponseEntity<PlatformAuthService.Challenge> login(@RequestBody(required = false) PlatformAuthService.LoginRequest body, HttpServletRequest http) {
         return ResponseEntity.ok(auth.login(body, clientIp.resolve(http)));
     }
 
     @PostMapping("/auth/mfa")
-    @Operation(summary = "Step 2: authenticator code or recovery code", description = "Returns the platform token (aud=platform, 30 minutes, no refresh). "
+    @Operation(summary = "Step 2 (only with MFA on): authenticator code or recovery code", description = "Returns the platform token (aud=platform, 30 minutes, no refresh). "
             + "At the first login the code confirms the new secret and 10 single-use recovery codes are returned, once. 401 for a wrong code.")
     public ResponseEntity<PlatformAuthService.Session> mfa(@RequestBody(required = false) PlatformAuthService.MfaRequest body, HttpServletRequest http) {
         return ResponseEntity.ok(auth.mfa(body, clientIp.resolve(http)));

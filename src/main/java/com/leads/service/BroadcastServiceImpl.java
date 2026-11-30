@@ -35,6 +35,7 @@ public class BroadcastServiceImpl implements BroadcastService {
 
     private final BroadcastRepository broadcastRepo;
     private final BroadcastRecipientRepository recipientRepo;
+    private final com.leads.common.db.LockClauseSupport lockClause;
     private final CompanyRepository companyRepo;
     private final BranchRepository branchRepo;
     private final WhatsAppConfigurationRepository configRepo;
@@ -296,7 +297,8 @@ public class BroadcastServiceImpl implements BroadcastService {
             Broadcast b = broadcastRepo.findById(broadcastId).orElse(null);
             if (b == null || b.getDeletedAt() != null || b.getStatus() != BroadcastStatus.SENDING) return null;
             // FOR UPDATE SKIP LOCKED: two senders (e.g. a slow node and the recovery) never claim the same recipient.
-            List<Long> ids = recipientRepo.lockPendingIds(broadcastId, CHUNK_SIZE);
+            List<Long> ids = lockClause.skipLockedSupported() ? recipientRepo.lockPendingIds(broadcastId, CHUNK_SIZE)
+                    : recipientRepo.lockPendingIdsWaiting(broadcastId, CHUNK_SIZE);
             if (ids.isEmpty()) return List.of();
             recipientRepo.markStatus(ids, BroadcastRecipientStatus.SENDING_ITEM);
             broadcastRepo.touchHeartbeat(broadcastId, companyClock.serverNow());

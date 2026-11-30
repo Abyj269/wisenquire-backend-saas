@@ -94,6 +94,9 @@ app:
     # removed one release after the realm is proven in prod (docs/runbooks/PLATFORM_BREAK_GLASS.md).
     break-glass:
       legacy-super-admin: ${PLATFORM_BREAK_GLASS_LEGACY_SUPER_ADMIN:false}
+    # Owner decision 2026-11-30: no MFA at the platform login for now (password only). true = password + TOTP (Step 6.6).
+    mfa:
+      required: ${PLATFORM_MFA_REQUIRED:false}
   security:
     jwt:
       secret: ${JWT_SECRET:404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}

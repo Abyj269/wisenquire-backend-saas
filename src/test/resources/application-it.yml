@@ -20,6 +20,9 @@ spring:
 app:
   # Module 21: a test-only platform signing key (never used outside the IT profile).
   platform:
+    # The MFA path stays tested; PlatformRealmIT also covers password-only login (the production default).
+    mfa:
+      required: true
     jwt:
       secret: aXQtb25seS1wbGF0Zm9ybS1zaWduaW5nLWtleS0wMTIzNDU2Nzg5YWJjZGVm
   security:

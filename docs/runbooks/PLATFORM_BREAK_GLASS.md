@@ -18,7 +18,7 @@ Platform staff use the platform console (`/platform/**`, password + TOTP). They 
 audited support session.
 
 **Break-glass** gives the legacy super-admin its old powers back while the realm stays ON. Use it only when the
-platform console cannot be used. For example: the platform key is lost, every platform admin is locked out of MFA, or
+platform console cannot be used. For example: the platform key is lost, every platform admin is locked out, or
 the realm itself has a bug.
 
 ## Turn it on
@@ -56,6 +56,6 @@ the realm itself has a bug.
 - [ ] `PLATFORM_JWT_SECRET` is set (Base64, at least 32 bytes) and differs from `JWT_SECRET`.
 - [ ] The legacy super-admins are in `platform_users` (V90 copied them; check with
       `SELECT email, roles FROM platform_users;`).
-- [ ] Right after switching the flag on, each platform admin signs in once and sets up MFA. Recovery codes are stored
-      in the password manager. Steps: `platform-admin.md`.
+- [ ] Every platform account has a strong, unique password. MFA is off by default (owner decision 2026-11-30); switch
+      it on with `PLATFORM_MFA_REQUIRED=true` once the console has its code screen (`platform-admin.md`, "MFA").
 - [ ] This runbook is linked from the incident checklist.

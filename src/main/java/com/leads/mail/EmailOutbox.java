@@ -48,6 +48,7 @@ public class EmailOutbox {
     private final EmailSuppressions suppressions;
     private final CompanyClock clock;
     private final PlatformTransactionManager transactions;
+    private final com.leads.common.db.LockClauseSupport lockClause;
 
     /** Queues an email; call it inside the transaction of the change that causes it. */
     public void enqueue(String to, MailTemplate template, Map<String, ?> variables) {
@@ -91,7 +92,7 @@ public class EmailOutbox {
         return new TransactionTemplate(transactions).execute(st -> {
             LocalDateTime now = clock.serverNow();
             List<Claimed> rows = jdbc.query("SELECT id, to_address, template, variables_json, attempts FROM email_outbox "
-                            + "WHERE status = 'PENDING' AND next_attempt_at <= ? ORDER BY id LIMIT " + BATCH + " FOR UPDATE SKIP LOCKED",
+                            + "WHERE status = 'PENDING' AND next_attempt_at <= ? ORDER BY id LIMIT " + BATCH + " " + lockClause.forUpdateClause(),
                     (rs, i) -> new Claimed(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getInt(5)),
                     Timestamp.valueOf(now));
             for (Claimed c : rows) jdbc.update("UPDATE email_outbox SET status = 'SENDING', claimed_at = ? WHERE id = ?", Timestamp.valueOf(now), c.id());

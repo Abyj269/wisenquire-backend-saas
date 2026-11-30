@@ -32,6 +32,12 @@ public interface BroadcastRecipientRepository extends JpaRepository<BroadcastRec
     List<Long> lockPendingIds(@org.springframework.data.repository.query.Param("broadcastId") Long broadcastId,
                               @org.springframework.data.repository.query.Param("limit") int limit);
 
+    /** The same claim with plain FOR UPDATE, for databases without SKIP LOCKED (MariaDB before 10.6); see LockClauseSupport. */
+    @org.springframework.data.jpa.repository.Query(value = "SELECT id FROM broadcast_recipients WHERE broadcast_id = :broadcastId "
+            + "AND status = 'PENDING' ORDER BY id LIMIT :limit FOR UPDATE", nativeQuery = true)
+    List<Long> lockPendingIdsWaiting(@org.springframework.data.repository.query.Param("broadcastId") Long broadcastId,
+                                     @org.springframework.data.repository.query.Param("limit") int limit);
+
     @org.springframework.data.jpa.repository.Modifying
     @org.springframework.data.jpa.repository.Query("UPDATE BroadcastRecipient r SET r.status = :status WHERE r.id IN :ids")
     int markStatus(@org.springframework.data.repository.query.Param("ids") List<Long> ids,

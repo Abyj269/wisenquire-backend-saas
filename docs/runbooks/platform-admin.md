@@ -2,7 +2,8 @@
 
 ## What changed
 - **Platform staff have their own realm.** Their accounts live in `platform_users` (V90), not in `users`. They sign in at
-  `POST /platform/auth/login` with a password, then an authenticator code at `POST /platform/auth/mfa`. The token has
+  `POST /platform/auth/login` with email and password. **Owner decision 2026-11-30: no MFA for now**
+  (`PLATFORM_MFA_REQUIRED`, default `false`); see "MFA" below. The token has
   `aud=platform`, is signed with its own key (`PLATFORM_JWT_SECRET`), lasts 30 minutes (`PLATFORM_JWT_EXPIRATION_MS`)
   and has no refresh token.
 - **The two realms never accept each other's tokens.** A platform token on a tenant endpoint gets 401, and a tenant
@@ -32,8 +33,17 @@
    ```sql
    SELECT id, email, roles, mfa_secret IS NOT NULL AS mfa, is_active FROM platform_users;
    ```
-3. **Set up MFA right away for every platform account.** Do this as soon as the flag is on, because the first password
-   login of an account without MFA is the one that sets it up. Steps for each account:
+3. **Give every platform account a strong, unique password.** With MFA off, the password alone opens the console,
+   including support sessions on tenants.
+
+## MFA (off by default; owner decision 2026-11-30)
+- **Off (`PLATFORM_MFA_REQUIRED=false`, the default).** `POST /platform/auth/login` answers `{mfaRequired: false, session:
+  {accessToken, …}}`. The console's login page is email and password only.
+- **On (`PLATFORM_MFA_REQUIRED=true`, then restart the API).** Login answers with a challenge, and
+  `POST /platform/auth/mfa` needs an authenticator code. **The console has no code screen yet**: it shows "this server asks
+  for an authenticator code". Build that screen before switching MFA on. Recommended before the realm goes live in
+  production.
+- **Setting up an account with MFA on:**
    1. Call `POST /platform/auth/login {email, password}`. The answer includes `mfaSecret` and `otpauthUri`.
    2. Add the account to an authenticator app: scan the `otpauthUri` as a QR code, or type in `mfaSecret`.
    3. Call `POST /platform/auth/mfa {challengeId, code}`. The answer returns **10 recovery codes, once**.
@@ -129,5 +139,20 @@ Roles below: **A** = PLATFORM_ADMIN, **S** = SUPPORT. Every change is written to
 | `/platform/ai-rates` | A writes, FINANCE reads | Platform AI rates. Replaces the legacy `PUT /ai-usage/rates`. |
 
 **First install with the realm ON.** `DataInitializer` seeds the first **platform** admin (`SUPER_ADMIN_EMAIL` /
-`SUPER_ADMIN_PASSWORD`) into `platform_users`, instead of a tenant super-admin. MFA is set up at its first login.
+`SUPER_ADMIN_PASSWORD`) into `platform_users`, instead of a tenant super-admin. With MFA on, MFA is set up at its first login.
+
+## Console (Step 6.8, frontend)
+- **Where:** `/platform` in the normal app. It is a separate bundle with its own login, guard and layout. The platform
+  token is kept in that tab's `sessionStorage` only, never in `localStorage`.
+- **Screens:**
+  - Tenants: search, detail, usage, status actions, business verification.
+  - Support sessions, Feature flags, Announcements (with preview).
+  - Plans and Invoices: placeholders until module 22.
+- **Support session:** "Open support session" on a tenant opens the tenant app in a **new tab**. The token travels in the
+  URL fragment, is removed from the address bar at once, and is kept in that tab's `sessionStorage`.
+  - The tab shows a red banner (read-only or changes, and the end time) and a Leave button.
+  - It never touches the tenant user's own login in other tabs.
+  - When the session ends or expires, the tab shows "Support session ended".
+- **Tenant side:** Tenant admin → Security & Data has the "Support access" switch and the list of support sessions.
+- **Browser test:** `deploy/staging/scripts/e2e-platform.sh`.
 

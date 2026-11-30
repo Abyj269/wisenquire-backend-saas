@@ -57,6 +57,28 @@ class PlatformRealmIT extends AbstractIntegrationTest {
         return mvc.perform(PlatformTestSupport.fromRandomIp(get(path)).header("Authorization", "Bearer " + token)).andReturn();
     }
 
+    @Autowired com.leads.platform.PlatformAuthService authService;
+
+    @Test
+    void withMfaOffThePasswordAloneSignsIn() throws Exception {
+        var u = platform.user("SUPPORT", false);
+        authService.setMfaRequiredForTests(false);
+        try {
+            MvcResult r = platform.call(post("/platform/auth/login"), json.writeValueAsString(Map.of("email", u.email(), "password", PlatformTestSupport.PASSWORD)));
+            assertEquals(200, status(r), r.getResponse().getContentAsString());
+            JsonNode body = json.readTree(r.getResponse().getContentAsString());
+            assertFalse(body.get("mfaRequired").asBoolean());
+            assertTrue(body.get("challengeId").isNull());
+            String token = body.get("session").get("accessToken").asText();
+            assertEquals(200, status(getWith("/platform/me", token)));
+            assertNull(jdbc.queryForObject("SELECT mfa_secret FROM platform_users WHERE id = ?", String.class, u.id()), "nothing is set up");
+            MvcResult wrong = platform.call(post("/platform/auth/login"), json.writeValueAsString(Map.of("email", u.email(), "password", "wrong-wrong")));
+            assertEquals(401, status(wrong));
+        } finally {
+            authService.setMfaRequiredForTests(true);
+        }
+    }
+
     @Test
     void flagOffMeansTheRealmDoesNotExist() throws Exception {
         var u = platform.user("PLATFORM_ADMIN", true);

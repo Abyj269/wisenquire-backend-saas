@@ -64,6 +64,8 @@ public class TenantExports {
     private final TenantAccess access;
     private final ObjectMapper json;
     private final byte[] signingKey;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.leads.common.db.LockClauseSupport lockClause;
 
     public TenantExports(TenantDataMap map, JdbcTemplate jdbc, PlatformTransactionManager transactions, FileStore files,
                          TenantAccess access, ObjectMapper json,
@@ -181,7 +183,7 @@ public class TenantExports {
         while (true) {
             Map<String, Object> claimed = tx.execute(s -> {
                 List<Map<String, Object>> due = jdbc.queryForList("SELECT id, organization_id FROM organization_exports WHERE status = 'PENDING' "
-                        + "ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED");
+                        + "ORDER BY id LIMIT 1 " + lockClause.forUpdateClause());
                 if (due.isEmpty()) return null;
                 jdbc.update("UPDATE organization_exports SET status = 'RUNNING', claimed_at = NOW(6) WHERE id = ?", due.get(0).get("id"));
                 return due.get(0);

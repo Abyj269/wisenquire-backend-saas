@@ -55,10 +55,27 @@ public class PlatformAuthService {
     private final Clock clock;
     private final AdCredentialEncryptor cipher = new AdCredentialEncryptor();
 
+    /**
+     * Owner decision 2026-11-30: no MFA at the platform login for now (default false). False: step 1 checks the
+     * password and returns the platform token at once. True: step 2 (TOTP or a recovery code) is needed, as built in
+     * Step 6.6. Switch it on with PLATFORM_MFA_REQUIRED=true before the realm goes live in production.
+     */
+    @org.springframework.beans.factory.annotation.Value("${app.platform.mfa.required:false}")
+    private volatile boolean mfaRequired;
+
+    public boolean mfaRequired() { return mfaRequired; }
+
+    /** Tests only: the property is read once at start-up in production. */
+    public void setMfaRequiredForTests(boolean value) { this.mfaRequired = value; }
+
     public record LoginRequest(String email, String password) { }
 
-    /** Step 1 answer. {@code mfaSecret}/{@code otpauthUri} only when MFA is being set up. */
-    public record Challenge(String challengeId, boolean mfaSetupRequired, String mfaSecret, String otpauthUri, int expiresInSeconds) { }
+    /**
+     * Step 1 answer. MFA off: {@code mfaRequired=false} and {@code session} holds the platform token. MFA on: a
+     * {@code challengeId} for step 2; {@code mfaSecret}/{@code otpauthUri} only when MFA is being set up.
+     */
+    public record Challenge(String challengeId, boolean mfaRequired, boolean mfaSetupRequired, String mfaSecret, String otpauthUri,
+                            int expiresInSeconds, Session session) { }
 
     public record MfaRequest(String challengeId, String code, String recoveryCode) { }
 
@@ -86,19 +103,28 @@ public class PlatformAuthService {
         rateLimiter.check("platform-login-ip:" + clientIp, 20, 60_000);
         rateLimiter.check("platform-login-user:" + email, 5, 60_000);
         List<Map<String, Object>> rows = jdbc.queryForList(
-                "SELECT id, password_hash, mfa_secret, is_active FROM platform_users WHERE LOWER(email) = ?", email);
+                "SELECT id, email, password_hash, mfa_secret, is_active, roles, session_version FROM platform_users WHERE LOWER(email) = ?", email);
         // Compare against a dummy hash when the user is unknown, so timing does not reveal which emails exist.
         String hash = rows.isEmpty() ? "$2a$10$7EqJtq98hPqEX7fNZaFWoOhi5BQ2a2eT2kq6V5l3p0QWJ8VQ0JcGe" : (String) rows.get(0).get("password_hash");
         boolean matches = passwords.matches(req.password(), hash);
         if (rows.isEmpty() || !matches || !isTrue(rows.get(0).get("is_active"))) throw badLogin();
         long userId = ((Number) rows.get(0).get("id")).longValue();
+        if (!mfaRequired) {
+            Map<String, Object> u = rows.get(0);
+            jdbc.update("UPDATE platform_users SET last_login_at = NOW(6) WHERE id = ?", userId);
+            Set<PlatformRole> roles = PlatformRole.parse((String) u.get("roles"));
+            String stored = (String) u.get("email");
+            Session session = new Session(tokens.issue(userId, stored, roles, ((Number) u.get("session_version")).longValue()),
+                    tokens.ttlMs() / 1000, stored, roles, null);
+            return new Challenge(null, false, false, null, null, 0, session);
+        }
         boolean setup = rows.get(0).get("mfa_secret") == null;
         String secret = setup ? Totp.newSecret() : null;
         String challenge = randomToken();
         jdbc.update("INSERT INTO platform_login_challenges (challenge_hash, platform_user_id, pending_secret, expires_at) "
                         + "VALUES (?, ?, ?, NOW(6) + INTERVAL " + CHALLENGE_MINUTES + " MINUTE)",
                 sha256(challenge), userId, setup ? SECRET_PREFIX + cipher.convertToDatabaseColumn(secret) : null);
-        return new Challenge(challenge, setup, secret, setup ? Totp.otpauthUri(ISSUER, email, secret) : null, CHALLENGE_MINUTES * 60);
+        return new Challenge(challenge, true, setup, secret, setup ? Totp.otpauthUri(ISSUER, email, secret) : null, CHALLENGE_MINUTES * 60, null);
     }
 
     /** Outcome of the locked check, applied in one transaction; the 401 is thrown after it commits (attempts count). */
