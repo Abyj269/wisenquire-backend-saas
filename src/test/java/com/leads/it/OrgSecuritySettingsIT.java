@@ -54,7 +54,7 @@ class OrgSecuritySettingsIT extends AbstractIntegrationTest {
         assertEquals(200, putSettings(org, adminToken, "{\"otpForAllUsers\":true}"));
         String withOtp = login(agentEmail);
         assertTrue(withOtp.startsWith("200") && withOtp.contains("\"otpRequired\":true"), withOtp);
-        assertEquals(json.readTree("{\"branchIpRestriction\":true,\"otpForAllUsers\":true}"),
+        assertEquals(json.readTree("{\"branchIpRestriction\":true,\"otpForAllUsers\":true,\"supportAccessEnabled\":true}"),
                 json.readTree(jdbc.queryForObject("SELECT security_settings FROM organizations WHERE id = ?", String.class, org)));
         assertEquals(200, putSettings(org, adminToken, "{\"otpForAllUsers\":false}"));
 

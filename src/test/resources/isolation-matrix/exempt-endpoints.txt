@@ -14,3 +14,11 @@ POST /public/csp-report  # public by design: browsers send CSP violation reports
 GET /public/invitations/{token}  # public by design: the single-use invitation token is the credential; shows only that invitation (module 03 P2)
 POST /public/invitations/{token}  # public by design: accepting an invitation with its single-use token creates that one user (module 03 P2)
 GET /public/exports/{exportId}/download  # public by design: an HMAC-signed link valid 24 h is the credential; the org admin got it from GET /tenant/organizations/{id}/exports/{exportId} (module 03 P2)
+POST /platform/auth/login  # platform realm (module 21): not a tenant endpoint; password step of the platform login, same 401 for any failure, rate-limited; PlatformRealmIT
+POST /platform/auth/mfa  # platform realm (module 21): TOTP / recovery-code step, 5 attempts per challenge; PlatformRealmIT
+POST /platform/auth/logout  # platform realm (module 21): platform token only (tenant tokens get 401); PlatformRealmIT
+POST /platform/auth/recovery-codes  # platform realm (module 21): platform token + current TOTP code; PlatformRealmIT
+GET /platform/me  # platform realm (module 21): the signed-in platform user only; tenant tokens get 401 (PlatformRealmIT)
+POST /platform/tenants/{orgId}/impersonate  # platform realm (module 21): SUPPORT/PLATFORM_ADMIN only, reason required, org support access checked; tenant tokens get 401; ImpersonationIT
+POST /platform/impersonation/{id}/end  # platform realm (module 21): own sessions (admin: any); ImpersonationIT
+GET /platform/impersonation  # platform realm (module 21): own sessions (admin: all); ImpersonationIT

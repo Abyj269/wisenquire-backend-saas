@@ -56,6 +56,7 @@ SELECT id, email, created_at, expires_at, accepted_at, revoked_at FROM invitatio
 - `GET` / `PUT /tenant/organizations/{id}/security-settings` (org admin). Stored in `organizations.security_settings`; NULL = defaults = today's behaviour.
   - `branchIpRestriction` (default true): branches' trusted-IP lists apply. false: never blocked or challenged because of the IP.
   - `otpForAllUsers` (default false): only trusted users get the email code. true: every user (except the super admin) gets it, unless signing in from a trusted IP.
+  - `supportAccessEnabled` (default true; module 21, Step 6.6): platform support may open audited support sessions for the org. false: refused, and open sessions end at once. The org admin lists sessions with `GET /tenant/organizations/{id}/support-sessions` (see `platform-admin.md`).
 - Reset an org to defaults: `UPDATE organizations SET security_settings = NULL WHERE id = <org>;`
 
 ## Lifecycle job `tenant-lifecycle` (daily 03:15 Dubai time)

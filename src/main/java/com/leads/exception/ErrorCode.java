@@ -12,6 +12,10 @@ import org.springframework.http.HttpStatus;
 public enum ErrorCode {
     NOT_FOUND(HttpStatus.NOT_FOUND),
     FORBIDDEN(HttpStatus.FORBIDDEN),
+    /** Module 21: a change was attempted in a read-only support (impersonation) session. */
+    IMPERSONATION_READ_ONLY(HttpStatus.FORBIDDEN),
+    /** Module 21: the organization has switched support access off (its security settings). */
+    SUPPORT_ACCESS_DISABLED(HttpStatus.FORBIDDEN),
     UNAUTHENTICATED(HttpStatus.UNAUTHORIZED),
     SESSION_REVOKED(HttpStatus.UNAUTHORIZED),
     VALIDATION_FAILED(HttpStatus.BAD_REQUEST),

@@ -154,6 +154,11 @@ final class TenantRows {
                             json("branchIpRestriction", true, "otpForAllUsers", false));
                 }).onlyFor(Persona.ORG_ADMIN).deniedFor(Persona.COMPANY_MGR, Persona.BRANCH_MGR, Persona.AGENT_OWN_1),
 
+                // ---- module 21 P2: the org's own list of platform support sessions (org admin only) -------
+                EndpointSpec.of("GET /tenant/organizations/{id}/support-sessions", ORG,
+                        (f, s, p) -> get("/tenant/organizations/{id}/support-sessions", f.org(s.org())))
+                        .onlyFor(Persona.ORG_ADMIN).deniedFor(Persona.COMPANY_MGR, Persona.BRANCH_MGR, Persona.AGENT_OWN_1),
+
                 // ---- module 03 P2: tenant export (org admin only; allowed while suspended / past due) ------
                 EndpointSpec.of("POST /tenant/organizations/{id}/exports", ORG, (f, s, p) -> {
                     f.clearOpenExports(s.org()); // one open export per org: a repeated row must not get 409

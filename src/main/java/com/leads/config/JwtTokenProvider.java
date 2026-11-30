@@ -35,7 +35,40 @@ public class JwtTokenProvider {
 
     /** Module 02 P2: {@code subjectIsUserId} = flag auth.subject_user_id; {@code ttlMs} = 15 min with auth.refresh_tokens. */
     public String generateToken(User user, boolean subjectIsUserId, long ttlMs) {
-        Map<String, Object> claims = new HashMap<>();
+        return generateToken(user, subjectIsUserId, ttlMs, Map.of());
+    }
+
+    /**
+     * Module 21 P2 (Step 6.6): a tenant token for a support (impersonation) session. User-id subject, valid at most
+     * until the session ends; no refresh token is ever issued for it. The filter checks the session row on every request.
+     */
+    public String generateImpersonationToken(User user, long sessionId, long platformUserId, boolean readOnly, long ttlMs) {
+        return generateToken(user, true, ttlMs, Map.of(CLAIM_SESSION, sessionId, CLAIM_IMPERSONATED_BY, platformUserId, CLAIM_READ_ONLY, readOnly));
+    }
+
+    public static final String CLAIM_SESSION = "impersonationSessionId";
+    public static final String CLAIM_IMPERSONATED_BY = "impersonatedBy";
+    public static final String CLAIM_READ_ONLY = "impersonationReadOnly";
+
+    /** The support-session claims of an already-validated token; empty for an ordinary login. */
+    public java.util.Optional<TenantContext.Impersonation> getImpersonation(String token) {
+        Claims claims = Jwts.parser().verifyWith(getSigningKey()).build().parseSignedClaims(token).getPayload();
+        Number session = claims.get(CLAIM_SESSION, Number.class);
+        if (session == null) return java.util.Optional.empty();
+        Number by = claims.get(CLAIM_IMPERSONATED_BY, Number.class);
+        Boolean ro = claims.get(CLAIM_READ_ONLY, Boolean.class);
+        return java.util.Optional.of(new TenantContext.Impersonation(session.longValue(), by == null ? -1 : by.longValue(), ro == null || ro));
+    }
+
+    /** Module 21: true when the token is meant for the platform realm (never accepted here). */
+    public boolean isPlatformAudience(String token) {
+        Claims claims = Jwts.parser().verifyWith(getSigningKey()).build().parseSignedClaims(token).getPayload();
+        var aud = claims.getAudience();
+        return aud != null && aud.contains("platform");
+    }
+
+    private String generateToken(User user, boolean subjectIsUserId, long ttlMs, Map<String, Object> extra) {
+        Map<String, Object> claims = new HashMap<>(extra);
         claims.put("userId", user.getId());
         claims.put("sessionVersion", user.getSessionVersion());
         claims.put("email", user.getEmail());

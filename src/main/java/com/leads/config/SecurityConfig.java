@@ -27,6 +27,8 @@ import java.nio.charset.StandardCharsets;
 public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
+    private final ClientIpResolver clientIp;
 
     @org.springframework.beans.factory.annotation.Value("${management.server.port:-1}")
     private int managementPort;
@@ -137,6 +139,8 @@ public class SecurityConfig {
                 );
 
         http.addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+        // Module 21: support sessions are read-only by default and every request in one is audited.
+        http.addFilterAfter(new com.leads.platform.impersonation.ImpersonationRequestFilter(jdbc, clientIp), JwtAuthenticationFilter.class);
 
         return http.build();
     }

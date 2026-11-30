@@ -20,11 +20,31 @@ public final class TenantContext {
 
     public static final String MDC_ORG_ID = "orgId";
     public static final String MDC_USER_ID = "userId";
+    /** Module 21: set while the request runs in a support (impersonation) session. */
+    public static final String MDC_IMPERSONATION = "impersonationSessionId";
 
     /** organizationId is null for the org-less platform super-admin. */
     public record Data(Long userId, Long organizationId, String roleLevel) {}
 
     private static final ThreadLocal<Data> CURRENT = new ThreadLocal<>();
+
+    /**
+     * Module 21 (Step 6.6): the support session behind the current request, from the validated token and the open
+     * {@code impersonation_sessions} row (never from the request). {@code platformUserId} = who is acting.
+     */
+    public record Impersonation(long sessionId, long platformUserId, boolean readOnly) {}
+
+    private static final ThreadLocal<Impersonation> IMPERSONATION = new ThreadLocal<>();
+
+    public static void setImpersonation(Impersonation value) {
+        if (value == null) { IMPERSONATION.remove(); MDC.remove(MDC_IMPERSONATION); return; }
+        IMPERSONATION.set(value);
+        MDC.put(MDC_IMPERSONATION, String.valueOf(value.sessionId()));
+    }
+
+    public static Optional<Impersonation> impersonation() {
+        return Optional.ofNullable(IMPERSONATION.get());
+    }
 
     private TenantContext() {}
 
@@ -41,8 +61,10 @@ public final class TenantContext {
 
     public static void clear() {
         CURRENT.remove();
+        IMPERSONATION.remove();
         MDC.remove(MDC_USER_ID);
         MDC.remove(MDC_ORG_ID);
+        MDC.remove(MDC_IMPERSONATION);
     }
 
     private static void putOrRemove(String key, Object value) {

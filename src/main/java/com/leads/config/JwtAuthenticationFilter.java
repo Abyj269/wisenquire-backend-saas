@@ -23,12 +23,20 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final JwtTokenProvider tokenProvider;
     private final CustomUserDetailsService customUserDetailsService;
     private final com.leads.repository.UserRepository users;
+    private final com.leads.platform.impersonation.ImpersonationGuard impersonation;
 
     /** Request attribute: the token's session version is stale (D12 SESSION_REVOKED in the 401 body). */
     public static final String SESSION_REVOKED_ATTRIBUTE = "auth.sessionRevoked";
 
     @org.springframework.beans.factory.annotation.Value("${app.tenant.actor-memo.enabled:true}")
     private boolean memoEnabled = true;
+
+    /** Module 21: /platform/** has its own chain and token; the tenant filter never looks at it. */
+    @Override
+    protected boolean shouldNotFilter(@NonNull HttpServletRequest request) {
+        String path = request.getRequestURI().substring(request.getContextPath().length());
+        return path.startsWith("/platform/") || path.startsWith("/api/v1/platform/") || path.equals("/platform") || path.equals("/api/v1/platform");
+    }
 
     @Override
     protected void doFilterInternal(
@@ -39,7 +47,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         try {
             String jwt = getJwtFromRequest(request);
 
-            if (StringUtils.hasText(jwt) && tokenProvider.validateToken(jwt)) {
+            if (StringUtils.hasText(jwt) && tokenProvider.validateToken(jwt) && !tokenProvider.isPlatformAudience(jwt)) {
                 // Module 02 P2 (D2): a user-id subject or an email subject; the principal's name stays the
                 // email, so TenantAccess.actor(), the actor memo and the per-user STOMP queue are unchanged.
                 var subject = tokenProvider.getSubject(jwt);
@@ -51,6 +59,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 String email = user.getEmail();
                 UserDetails userDetails = customUserDetailsService.toUserDetails(user);
                 boolean sessionCurrent = tokenProvider.getSessionVersion(jwt) == user.getSessionVersion();
+                // Module 21: a support-session token is valid only while its session is open (checked on the row).
+                var claimed = tokenProvider.getImpersonation(jwt);
+                java.util.Optional<TenantContext.Impersonation> support = java.util.Optional.empty();
+                if (claimed.isPresent()) {
+                    support = impersonation.check(claimed.get(), user.getId(), user.getOrganization() == null ? null : user.getOrganization().getId());
+                    if (support.isEmpty()) sessionCurrent = false;
+                }
                 if (!sessionCurrent) request.setAttribute(SESSION_REVOKED_ATTRIBUTE, Boolean.TRUE);
                 if (userDetails.isEnabled() && sessionCurrent) {
                     if (memoEnabled) com.leads.service.ActorMemo.put(email, user);
@@ -64,6 +79,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 SecurityContextHolder.getContext().setAuthentication(authentication);
                 // Logging/tenant context only; cleared by RequestTraceFilter at request end.
                 TenantContext.set(tokenProvider.getContextClaims(jwt));
+                support.ifPresent(TenantContext::setImpersonation);
                 }
             }
         } catch (Exception ex) {

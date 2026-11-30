@@ -19,6 +19,8 @@ DB_USERNAME=wisenquire
 DB_PASSWORD=$(rand_hex 16)
 DB_ROOT_PASSWORD=$(rand_hex 16)
 JWT_SECRET=$(rand_hex 48)
+# Module 21: the platform realm signs its tokens with its own key (must differ from JWT_SECRET).
+PLATFORM_JWT_SECRET=$(openssl rand -base64 48)
 SUPER_ADMIN_EMAIL=platform.admin@staging.wisenquire.invalid
 SUPER_ADMIN_PASSWORD=$(rand_hex 12)
 ADS_CREDENTIALS_ENCRYPTION_KEY=$(openssl rand -base64 32)

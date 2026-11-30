@@ -27,6 +27,8 @@ public class StompSecurityInterceptor implements ChannelInterceptor {
 
     public UsernamePasswordAuthenticationToken authenticate(String token) {
         if(token==null || !tokens.validateToken(token)) throw denied();
+        // Module 21: support-session tokens get no live connection (each HTTP request is checked and audited instead).
+        if(tokens.isPlatformAudience(token) || tokens.getImpersonation(token).isPresent()) throw denied();
         var subject=tokens.getSubject(token); // module 02 P2: user-id or email subject
         // One identity query per frame (01 Part B item 1); memoised for TenantAccess, cleared after the frame.
         var user=(subject.userId()!=null ? users.findForAuthenticationById(subject.userId()) : users.findForAuthenticationByEmail(subject.email()))

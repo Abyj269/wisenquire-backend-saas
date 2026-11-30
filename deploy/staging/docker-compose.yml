@@ -62,6 +62,8 @@ services:
       <<: *backend-env
       # The prod profile runs unchanged (Dockerfile); ProductionSafetyConfiguration checks these.
       JWT_SECRET: ${JWT_SECRET}
+      # Module 21: platform realm token key (scripts/up.sh adds it to an older .env).
+      PLATFORM_JWT_SECRET: ${PLATFORM_JWT_SECRET:-}
       SUPER_ADMIN_EMAIL: ${SUPER_ADMIN_EMAIL}
       SUPER_ADMIN_PASSWORD: ${SUPER_ADMIN_PASSWORD}
       ADS_CREDENTIALS_ENCRYPTION_KEY: ${ADS_CREDENTIALS_ENCRYPTION_KEY}

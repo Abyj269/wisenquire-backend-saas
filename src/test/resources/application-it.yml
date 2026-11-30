@@ -18,6 +18,10 @@ spring:
     out-of-order: true
 
 app:
+  # Module 21: a test-only platform signing key (never used outside the IT profile).
+  platform:
+    jwt:
+      secret: aXQtb25seS1wbGF0Zm9ybS1zaWduaW5nLWtleS0wMTIzNDU2Nzg5YWJjZGVm
   security:
     jwt:
       # Test-only, random-looking, >= 64 chars. Not used anywhere else.

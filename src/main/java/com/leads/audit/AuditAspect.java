@@ -126,12 +126,14 @@ public class AuditAspect {
             var ctx = TenantContext.get();
             Long org = ctx.map(TenantContext.Data::organizationId).orElse(null);
             Long actor = ctx.map(TenantContext.Data::userId).orElse(null);
+            // Module 21: a change made in a support session names the platform user too.
+            Long impersonatedBy = TenantContext.impersonation().map(TenantContext.Impersonation::platformUserId).orElse(null);
             String trace = MDC.get(RequestTraceFilter.MDC_TRACE_ID);
             String fEntityId = entityId, fBody = body;
             newTx.executeWithoutResult(s -> jdbc.update(
-                    "INSERT INTO audit_log (organization_id, actor_user_id, action, entity_type, entity_id, after_json, outcome, http_status, ip, trace_id)"
-                            + " VALUES (?,?,?,?,?,?,?,?,?,?)",
-                    org, actor, truncate(action, 200), audited.entity(), fEntityId, fBody, outcome, status,
+                    "INSERT INTO audit_log (organization_id, actor_user_id, impersonated_by, action, entity_type, entity_id, after_json, outcome, http_status, ip, trace_id)"
+                            + " VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                    org, actor, impersonatedBy, truncate(action, 200), audited.entity(), fEntityId, fBody, outcome, status,
                     truncate(clientIp == null ? request.getRemoteAddr() : clientIp.resolve(request), 64), trace));
         } catch (RuntimeException e) {
             log.error("Could not write the audit record for {} {}", request.getMethod(), request.getRequestURI(), e);

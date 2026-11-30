@@ -84,6 +84,12 @@ app:
     # sender address instead. Defaults to spring.mail.username so providers
     # where username IS the sender address (Gmail) need no extra config.
     from-address: ${MAIL_FROM_ADDRESS:${spring.mail.username}}
+  # Module 21 P2 (Step 6.6): the platform realm (/platform/**, flag platform.realm). Its tokens are signed with their own
+  # key (Base64, at least 32 bytes, must differ from JWT_SECRET). Empty = platform logins are refused.
+  platform:
+    jwt:
+      secret: ${PLATFORM_JWT_SECRET:}
+      expiration-ms: ${PLATFORM_JWT_EXPIRATION_MS:1800000} # 30 minutes, no refresh
   security:
     jwt:
       secret: ${JWT_SECRET:404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}

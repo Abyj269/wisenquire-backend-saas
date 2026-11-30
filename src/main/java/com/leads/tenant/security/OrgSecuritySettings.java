@@ -20,18 +20,20 @@ import java.util.List;
  *       users are never blocked or challenged because of their IP.</li>
  *   <li>{@code otpForAllUsers} (default false): only users marked "trusted" get the email code, as today. True:
  *       every user of the org gets the code (unless they sign in from a trusted IP).</li>
+ *   <li>{@code supportAccessEnabled} (default true, owner decision 2026-11-29; module 21): platform support may open
+ *       an audited, time-boxed support session for this org. Switching it off ends open sessions at once.</li>
  * </ul>
  */
 @Service
 @RequiredArgsConstructor
 public class OrgSecuritySettings {
 
-    public record Settings(boolean branchIpRestriction, boolean otpForAllUsers) {
-        public static final Settings DEFAULTS = new Settings(true, false);
+    public record Settings(boolean branchIpRestriction, boolean otpForAllUsers, boolean supportAccessEnabled) {
+        public static final Settings DEFAULTS = new Settings(true, false, true);
     }
 
     /** PUT body: a missing field keeps its current value. */
-    public record SettingsUpdate(Boolean branchIpRestriction, Boolean otpForAllUsers) { }
+    public record SettingsUpdate(Boolean branchIpRestriction, Boolean otpForAllUsers, Boolean supportAccessEnabled) { }
 
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
@@ -57,11 +59,17 @@ public class OrgSecuritySettings {
         Settings current = forLogin(organizationId);
         Settings next = new Settings(
                 update.branchIpRestriction() != null ? update.branchIpRestriction() : current.branchIpRestriction(),
-                update.otpForAllUsers() != null ? update.otpForAllUsers() : current.otpForAllUsers());
+                update.otpForAllUsers() != null ? update.otpForAllUsers() : current.otpForAllUsers(),
+                update.supportAccessEnabled() != null ? update.supportAccessEnabled() : current.supportAccessEnabled());
         try {
             jdbc.update("UPDATE organizations SET security_settings = ? WHERE id = ?", json.writeValueAsString(next), organizationId);
         } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
             throw new IllegalStateException(e);
+        }
+        if (current.supportAccessEnabled() && !next.supportAccessEnabled()) {
+            // Module 21: open support sessions end now (their tokens are refused from the next request on anyway).
+            jdbc.update("UPDATE impersonation_sessions SET ended_at = NOW(6), ended_reason = 'SUPPORT_ACCESS_OFF' "
+                    + "WHERE organization_id = ? AND ended_at IS NULL", organizationId);
         }
         return next;
     }
@@ -70,7 +78,8 @@ public class OrgSecuritySettings {
         if (raw == null || raw.isBlank()) return Settings.DEFAULTS;
         try {
             JsonNode n = json.readTree(raw);
-            return new Settings(n.path("branchIpRestriction").asBoolean(true), n.path("otpForAllUsers").asBoolean(false));
+            return new Settings(n.path("branchIpRestriction").asBoolean(true), n.path("otpForAllUsers").asBoolean(false),
+                    n.path("supportAccessEnabled").asBoolean(true));
         } catch (Exception e) {
             return Settings.DEFAULTS;
         }

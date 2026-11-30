@@ -41,6 +41,8 @@ public enum FeatureFlag {
     AI_SHORT_TRANSACTIONS("ai.short_transactions", false, "module-18", "2027-06-30"),
     WEBHOOK_ASYNC_INBOX("webhook.async_inbox", false, "module-12", "2027-12-31"),
     REPORTS_SQL_V2("reports.sql_v2", false, "module-10", "2027-12-31"),
+    /** Module 21 P2 (V92): platform realm (/platform/** login with TOTP, impersonation). Platform-wide; default OFF = /platform/** is 404. */
+    PLATFORM_REALM("platform.realm", false, "module-21", "2027-12-31"),
     SIGNUP_PUBLIC("signup.public", true, "module-20", "2028-06-30"),
     WA_COST_DISPLAY("wa.cost_display", true, "module-23", "2028-06-30"),
     WA_TENANT_SEND_LIMIT("wa.tenant_send_limit", true, "module-23", "2028-06-30"),

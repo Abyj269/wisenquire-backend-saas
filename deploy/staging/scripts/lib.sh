@@ -5,6 +5,8 @@ BACKEND_DIR="$(cd "$STAGING_DIR/../.." && pwd)"
 MVN="${MVN:-/d/maven/apache-maven-3.9.16/bin/mvn}"
 cd "$STAGING_DIR"
 [[ -f .env ]] || { echo "No .env: run scripts/init-env.sh first." >&2; exit 1; }
+# Module 21 (Step 6.6): a .env from before the platform realm gets its own platform token key (staging only).
+grep -q "^PLATFORM_JWT_SECRET=" .env || echo "PLATFORM_JWT_SECRET=$(openssl rand -base64 48 | tr -d '\r\n')" >> .env
 set -a; . ./.env; set +a
 compose() { docker compose "$@"; }
 
