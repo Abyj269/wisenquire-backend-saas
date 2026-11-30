@@ -92,3 +92,26 @@
 - **Template messages** are the business-initiated ones. Failed sends, text replies and previous days don't count.
 - **When a trial org is paid** (status ACTIVE), the limits stop.
 - **Module 22** replaces these code defaults (`TrialEntitlements`) with plan data.
+
+## Frontend (Step 6.9b)
+- **Pages:**
+  - `/signup`: form, Turnstile widget, Terms and Privacy checkboxes with versions, then "check your inbox" with a resend
+    button (60 s cooldown).
+  - `/verify-email?token=…`: creates the workspace, signs the owner in and opens `/getting-started` with the set-up
+    wizard.
+  - `/legal/terms`, `/legal/privacy`, `/legal/dpa`.
+- **Re-acceptance:** a blocking pop-up appears when `pendingAcceptances` is not empty. It is not shown in support
+  sessions.
+- **Runtime config (per server):**
+  - `turnstileSiteKey` (`TURNSTILE_SITE_KEY`) must be the site key that matches the backend's `TURNSTILE_SECRET`.
+  - `signupEnabled` (`SIGNUP_ENABLED=true`) shows "Create an account" on the login page. Set it only where
+    `signup.public` is on.
+- **CSP:** `script-src` and `frame-src` allow `https://challenges.cloudflare.com` (Turnstile) only.
+- **Forgot password:** sends the Turnstile token where a site key is set. Switch on `CAPTCHA_PASSWORD_RESET=true` only
+  after that frontend is live.
+- **Staging:**
+  - Cloudflare's always-pass test keys (site `1x00000000000000000000AA`, secret `1x0000000000000000000000000000000AA`).
+  - `SIGNUP_MX_CHECK=false` (test addresses use reserved domains).
+  - The sign-up link is on.
+  - Browser test: `deploy/staging/scripts/e2e-signup.sh`.
+

@@ -69,6 +69,8 @@ services:
       # Module 20 (Step 6.9a): Cloudflare Turnstile. Default = Cloudflare's official always-pass TEST secret (staging only).
       CAPTCHA_MODE: ${CAPTCHA_MODE:-turnstile}
       TURNSTILE_SECRET: ${TURNSTILE_SECRET:-1x0000000000000000000000000000000AA}
+      # Staging sign-up test addresses use reserved domains without mail servers (all mail goes to Mailpit).
+      SIGNUP_MX_CHECK: ${SIGNUP_MX_CHECK:-false}
       SUPER_ADMIN_EMAIL: ${SUPER_ADMIN_EMAIL}
       SUPER_ADMIN_PASSWORD: ${SUPER_ADMIN_PASSWORD}
       ADS_CREDENTIALS_ENCRYPTION_KEY: ${ADS_CREDENTIALS_ENCRYPTION_KEY}
@@ -122,6 +124,9 @@ services:
       # Written into /assets/runtime-config.json at start-up (Step 3.4). Empty = Maps picker off.
       # Use a staging-only key restricted by HTTP referrer to the staging origin.
       GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY:-}
+      # Module 20 (Step 6.9b): Cloudflare's official always-pass TEST site key, and the "Create an account" link.
+      TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-1x00000000000000000000AA}
+      SIGNUP_ENABLED: ${SIGNUP_ENABLED:-true}
     depends_on:
       api:
         condition: service_healthy
