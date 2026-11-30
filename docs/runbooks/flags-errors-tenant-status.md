@@ -58,7 +58,7 @@ Every error body is now:
 - The JWT filter loads the signed-in user once per request (with role, permissions and allowed companies/branches) and `TenantAccess.actor()` and `AuthService.getCurrentUser()` reuse it. STOMP: once per frame.
 - **Kill switch:** `APP_TENANT_ACTORMEMO_ENABLED=false` (environment) or `app.tenant.actor-memo.enabled=false`, then restart. Use it if anything behaves oddly right after a user's own access was edited, or on a `LazyInitializationException` mentioning `User`.
 
-## Flag record (Phase 1 close, 2026-11-27)
+## Flag record (Phase 1 close 2026-11-27; Phase 2 flags added 2026-11-30)
 Defaults are the `feature_flags.enabled_default` values shipped by the migrations. **Prod** = every existing client WAR and the SaaS live deployment: defaults only, no overrides until the owner turns a flag on per org.
 **Staging** = the seeded synthetic tenants. **Dev / IT** = defaults; the integration tests turn flags on per test, and the isolation matrix runs with the F-12 and AI flags ON.
 
@@ -81,11 +81,15 @@ Defaults are the `feature_flags.enabled_default` values shipped by the migration
 | `broadcast.queue_v2` | OFF | OFF | module-16 | 2027-12-31 | not yet (P5) | durable broadcast queue |
 | `webhook.async_inbox` | OFF | OFF | module-12 | 2027-12-31 | not yet (P5) | webhook inbox table |
 | `reports.sql_v2` | OFF | OFF | module-10 | 2027-12-31 | not yet (P5) | reports in SQL |
-| `signup.public` | OFF | OFF | module-20 | 2028-06-30 | not yet (Phase 2) | public signup |
+| `tenant.invites_only` | OFF | OFF (e2e-invite.sh turns it ON for t01 during its run) | module-03 | 2027-12-31 | Step 6.4 | users of the org join by invitation; `POST /tenant/users` refuses a typed password (super admin excepted) |
+| `platform.realm` | OFF | OFF (e2e-platform.sh turns it ON during its run) | module-21 | 2027-12-31 | Step 6.6 (6.7: also switches the legacy super-admin off) | `/platform/**` console and support sessions; legacy tenant super-admin shut out unless break-glass. Platform-wide (global default only; SQL only, the console refuses to change it) |
+| `signup.public` | OFF | OFF (e2e-signup.sh turns it ON during its run) | module-20 | 2028-06-30 | Step 6.9a | public self-signup (`/public/signup`, `/public/verify-email`). Keep OFF in prod until billing (Phase 3), per-tenant keys (module 11, moved to Phase 3), the real legal texts and the Turnstile key pair are live |
+| `entitlements.trial_limits` | OFF | OFF; ON per org for every self-signup tenant (set by provisioning) | module-20 | 2028-06-30 | Step 6.9a | trial limits for TRIAL orgs: 3 users, 1 WhatsApp number, 50 template messages a day, no broadcast until verified |
 | `billing.enforce`, `billing.einvoice` | OFF | OFF | module-22 | 2028-06-30 | not yet (Phase 3) | entitlements enforced / India e-invoicing |
 | `wa.cost_display`, `wa.tenant_send_limit` | OFF | OFF | module-23 | 2028-06-30 | not yet (Phase 3) | WhatsApp cost display / tenant send limit |
 | `branding.runtime` | OFF | OFF | module-24 | 2028-06-30 | not yet (Phase 4) | runtime per-tenant branding |
 
+- Related properties (not flags; set per deployment): `PLATFORM_MFA_REQUIRED` (default false, owner decision 2026-11-30), `PLATFORM_BREAK_GLASS_LEGACY_SUPER_ADMIN` (default false), `CAPTCHA_MODE` (turnstile) / `TURNSTILE_SECRET`, `CAPTCHA_PASSWORD_RESET` (default false), `TENANT_PURGE_MODE` (DRY_RUN), `TENANT_LIFECYCLE_ENABLED`. Frontend runtime config: `turnstileSiteKey`, `signupEnabled` (default false).
 - Rule (DoD 3): a flag that has been ON for every org for 2 weeks is removed with its old code path. The two "kept for one release" rollbacks, `broadcast.chunked_tx` and `ai.short_transactions`, expire on 2027-06-30.
 - Check the live state: `SELECT f.flag_key, f.enabled_default, o.organization_id, o.enabled FROM feature_flags f LEFT JOIN feature_flag_overrides o ON o.flag_key = f.flag_key ORDER BY f.flag_key;`
 

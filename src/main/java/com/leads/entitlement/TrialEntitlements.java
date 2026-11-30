@@ -98,13 +98,17 @@ public class TrialEntitlements implements EntitlementService {
             } catch (Exception e) {
                 zone = CompanyClock.SERVER_ZONE;
             }
-            LocalDateTime startServer = clock.instant().atZone(zone).toLocalDate().atStartOfDay(zone)
-                    .withZoneSameInstant(CompanyClock.SERVER_ZONE).toLocalDateTime();
+            LocalDateTime startServer = dayStartServer(clock.instant(), zone);
             total += count("SELECT COUNT(*) FROM whatsapp_messages m JOIN whatsapp_conversations v ON v.id = m.conversation_id "
                     + "WHERE v.company_id = ? AND m.direction = 'OUTBOUND' AND m.message_type = 'TEMPLATE' AND m.created_at >= ? "
                     + "AND (m.status IS NULL OR m.status <> 'FAILED')", c.get("id"), startServer);
         }
         return total;
+    }
+
+    /** The start of the company's current calendar day, as server wall-clock time (golden-tested, D15). */
+    static LocalDateTime dayStartServer(java.time.Instant now, ZoneId companyZone) {
+        return now.atZone(companyZone).toLocalDate().atStartOfDay(companyZone).withZoneSameInstant(CompanyClock.SERVER_ZONE).toLocalDateTime();
     }
 
     private long count(String sql, Object... args) {

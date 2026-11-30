@@ -298,9 +298,9 @@ public class PlatformTenantService {
             } catch (Exception e) {
                 zone = CompanyClock.SERVER_ZONE;
             }
-            ZonedDateTime monthStart = now.withZoneSameInstant(zone).withDayOfMonth(1).toLocalDate().atStartOfDay(zone);
-            LocalDateTime serverStart = monthStart.withZoneSameInstant(CompanyClock.SERVER_ZONE).toLocalDateTime();
-            LocalDateTime utcStart = monthStart.withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime();
+            LocalDateTime[] start = monthStart(now.toInstant(), zone);
+            LocalDateTime serverStart = start[0];
+            LocalDateTime utcStart = start[1];
             for (Map<String, Object> r : jdbc.queryForList("SELECT m.direction, COUNT(*) AS n FROM whatsapp_messages m JOIN whatsapp_conversations v ON v.id = m.conversation_id "
                     + "WHERE v.company_id = ? AND m.created_at >= ? GROUP BY m.direction", companyId, serverStart)) {
                 if ("INBOUND".equals(r.get("direction"))) in += ((Number) r.get("n")).longValue();
@@ -320,6 +320,16 @@ public class PlatformTenantService {
         return new Usage(orgId, (String) o.get("status"), com.leads.tenant.lifecycle.TenantLifecycleJob.dateTime(o.get("trial_ends_at")),
                 com.leads.tenant.lifecycle.TenantLifecycleJob.dateTime(o.get("business_verified_at")), seats, null, companies, branches, numbers,
                 in, out, null, ai, broadcasts, storage, lastActivity, null, "each company's own calendar month (company timezone)");
+    }
+
+    /**
+     * The start of the company's current calendar month: [0] as server wall-clock time (most columns), [1] as UTC
+     * (ai_call_usage.started_at). Golden-tested for India, UAE and Saudi companies (D15).
+     */
+    static LocalDateTime[] monthStart(java.time.Instant now, ZoneId companyZone) {
+        ZonedDateTime start = now.atZone(companyZone).withDayOfMonth(1).toLocalDate().atStartOfDay(companyZone);
+        return new LocalDateTime[]{start.withZoneSameInstant(CompanyClock.SERVER_ZONE).toLocalDateTime(),
+                start.withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime()};
     }
 
     private long count(String sql, Object... args) {
