@@ -34,6 +34,8 @@ public class DataInitializer implements CommandLineRunner {
     private final RoleRepository roleRepo;
     private final UserRepository userRepo;
     private final PasswordEncoder passwordEncoder;
+    private final com.leads.flags.FeatureFlags flags;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     @Value("${app.security.super-admin.email:akhil@germanparts.ae}")
     private String superAdminEmail;
@@ -44,6 +46,17 @@ public class DataInitializer implements CommandLineRunner {
     @Override
     @Transactional
     public void run(String... args) {
+        // Module 21 (Step 6.7): with platform.realm ON the first login is a PLATFORM admin (platform_users; MFA is set
+        // up at its first platform login), never a tenant-realm super-admin.
+        if (flags.isOn(com.leads.flags.FeatureFlag.PLATFORM_REALM, null)) {
+            Integer platformUsers = jdbc.queryForObject("SELECT COUNT(*) FROM platform_users", Integer.class);
+            if (platformUsers != null && platformUsers == 0) {
+                jdbc.update("INSERT INTO platform_users (email, password_hash, full_name, roles) VALUES (?, ?, 'Platform Administrator', 'PLATFORM_ADMIN')",
+                        superAdminEmail, passwordEncoder.encode(superAdminPassword));
+                log.info("Seeded the first platform admin ({}). Sign in at the platform console and set up MFA.", superAdminEmail);
+            }
+            return;
+        }
         if (userRepo.count() > 0) {
             log.info("Database already has users. Skipping Super Admin seeding.");
             return;

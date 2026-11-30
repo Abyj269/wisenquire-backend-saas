@@ -22,3 +22,19 @@ GET /platform/me  # platform realm (module 21): the signed-in platform user only
 POST /platform/tenants/{orgId}/impersonate  # platform realm (module 21): SUPPORT/PLATFORM_ADMIN only, reason required, org support access checked; tenant tokens get 401; ImpersonationIT
 POST /platform/impersonation/{id}/end  # platform realm (module 21): own sessions (admin: any); ImpersonationIT
 GET /platform/impersonation  # platform realm (module 21): own sessions (admin: all); ImpersonationIT
+GET /platform/tenants  # platform realm (module 21): SUPPORT/PLATFORM_ADMIN; tenant tokens get 401; PlatformTenantsIT
+POST /platform/tenants  # platform realm (module 21): PLATFORM_ADMIN only; creates a new tenant; PlatformTenantsIT
+GET /platform/tenants/{id}  # platform realm (module 21): SUPPORT/PLATFORM_ADMIN; PlatformTenantsIT
+GET /platform/tenants/{id}/usage  # platform realm (module 21): SUPPORT/PLATFORM_ADMIN; PlatformTenantsIT
+POST /platform/tenants/{id}/status  # platform realm (module 21): PLATFORM_ADMIN only, audited; PlatformTenantsIT
+POST /platform/tenants/{id}/business-verification  # platform realm (module 21): PLATFORM_ADMIN only, audited; PlatformTenantsIT
+GET /platform/announcements  # platform realm (module 21): SUPPORT/PLATFORM_ADMIN; PlatformToolsIT
+POST /platform/announcements  # platform realm (module 21): PLATFORM_ADMIN only, audited; PlatformToolsIT
+PUT /platform/announcements/{id}  # platform realm (module 21): PLATFORM_ADMIN only, audited; PlatformToolsIT
+DELETE /platform/announcements/{id}  # platform realm (module 21): PLATFORM_ADMIN only, audited; PlatformToolsIT
+GET /platform/feature-flags  # platform realm (module 21): SUPPORT/PLATFORM_ADMIN; PlatformToolsIT
+PUT /platform/feature-flags/{key}  # platform realm (module 21): PLATFORM_ADMIN only, audited, platform.realm refused; PlatformToolsIT
+PUT /platform/feature-flags/{key}/orgs/{orgId}  # platform realm (module 21): PLATFORM_ADMIN only, audited; PlatformToolsIT
+DELETE /platform/feature-flags/{key}/orgs/{orgId}  # platform realm (module 21): PLATFORM_ADMIN only, audited; PlatformToolsIT
+GET /platform/ai-rates  # platform realm (module 21): PLATFORM_ADMIN/FINANCE; PlatformToolsIT
+PUT /platform/ai-rates  # platform realm (module 21): PLATFORM_ADMIN only, audited; PlatformToolsIT

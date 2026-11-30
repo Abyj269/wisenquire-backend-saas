@@ -19,5 +19,9 @@ public enum RowType {
     /** ORG_ADMIN of org S (SUSPENDED) / P (PAST_DUE past grace) on its own branch: writes blocked, reads allowed. */
     STATE,
     /** A persona without the right, on its OWN data (e.g. an agent creating users, a branch manager reading the org summary). */
-    CFG_SCOPE
+    CFG_SCOPE,
+    /** Module 21 (Step 6.7): a PLATFORM_ADMIN's platform-realm token (no support session) on a tenant endpoint: 401. */
+    PLATFORM_TOKEN,
+    /** Module 21 (Step 6.7): the legacy tenant-realm super-admin with platform.realm ON and no break-glass: 401. */
+    LEGACY_SUPER
 }

@@ -435,6 +435,20 @@ public class TenantFixture {
      * shared by every IT and must never be purged). Returns the ids by name: org, role, company, branch, admin, agent,
      * customer, lead, config, conversation, inboundMessage, outboundMessage, broadcast.
      */
+    private volatile Long legacySuperAdminId;
+
+    /** Module 21 (Step 6.7): one tenant-realm super-admin (org-less, SUPER_ADMIN role), the user the bypass removal shuts out. */
+    public synchronized Long legacySuperAdmin() {
+        if (legacySuperAdminId == null) {
+            legacySuperAdminId = inTx(() -> {
+                Role role = persist(Role.builder().roleName("IT legacy super-admin").roleLevel(RoleLevel.SUPER_ADMIN).isSystemRole(true).build());
+                return persist(User.builder().role(role).email("legacy-super-" + System.nanoTime() + "@it.test").password("{noop}not-used")
+                        .firstName("Legacy").lastName("Super").isSuperAdmin(true).isTrustedUser(true).build()).getId();
+            });
+        }
+        return legacySuperAdminId;
+    }
+
     public Map<String, Long> disposableOrg(String label) {
         return inTx(() -> {
             int n = seq.incrementAndGet();

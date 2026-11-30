@@ -53,6 +53,8 @@ public class AuthService {
     private final RefreshTokenService refreshTokens;
     private final org.springframework.transaction.PlatformTransactionManager transactions;
     private final com.leads.tenant.security.OrgSecuritySettings securitySettings;
+    private final com.leads.platform.LegacySuperAdmin legacySuper;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     /** Module 02 P2: access-token lifetime with flag auth.refresh_tokens ON (owner: 15 minutes). */
     @Value("${app.security.jwt.access-expiration-ms:900000}")
@@ -108,6 +110,14 @@ public class AuthService {
         SecurityContextHolder.getContext().setAuthentication(authentication);
 
         User user = findByEmail(loginRequest.getEmail());
+        if (com.leads.platform.LegacySuperAdmin.isLegacySuper(user) && legacySuper.breakGlass()
+                && flags.isOn(com.leads.flags.FeatureFlag.PLATFORM_REALM, null)) {
+            // Module 21 (Step 6.7): every legacy super-admin login under break-glass leaves a trace.
+            org.slf4j.LoggerFactory.getLogger(AuthService.class).warn("BREAK-GLASS login of the legacy super-admin {} from {}", user.getId(), clientIp);
+            jdbc.update("INSERT INTO audit_log (organization_id, actor_user_id, action, entity_type, entity_id, outcome, http_status, ip) "
+                    + "VALUES (NULL, ?, 'POST /auth/login (break-glass)', 'break-glass', ?, 'SUCCESS', 200, ?)", user.getId(), String.valueOf(user.getId()),
+                    clientIp == null ? null : clientIp.substring(0, Math.min(64, clientIp.length())));
+        }
 
         // IP restriction is an optional per-branch flag — it only applies at
         // all once at least one of the user's branches has it switched on.

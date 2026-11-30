@@ -21,6 +21,8 @@ import java.util.Set;
 public class CustomUserDetailsService implements UserDetailsService {
 
     private final UserRepository userRepository;
+    /** Module 21 (Step 6.7): the legacy super-admin is disabled while platform.realm is ON (unless break-glass). */
+    private final com.leads.platform.LegacySuperAdmin legacySuper;
 
     // Method name is fixed by the UserDetailsService contract — the "username"
     // it resolves is actually the user's email, which is the sole login/JWT
@@ -37,8 +39,9 @@ public class CustomUserDetailsService implements UserDetailsService {
     public UserDetails toUserDetails(User user) {
 
         Set<GrantedAuthority> authorities = new HashSet<>();
-        // Add Role Level authority
-        authorities.add(new SimpleGrantedAuthority("ROLE_" + user.getRole().getRoleLevel().name()));
+        boolean legacySuperBlocked = !legacySuper.mayAuthenticate(user);
+        // Add Role Level authority (module 21: never ROLE_SUPER_ADMIN for a blocked legacy super-admin)
+        if (!legacySuperBlocked) authorities.add(new SimpleGrantedAuthority("ROLE_" + user.getRole().getRoleLevel().name()));
 
         // A user is treated as a super admin either via the dedicated flag
         // or by holding a role whose level is itself SUPER_ADMIN — matches
@@ -47,7 +50,7 @@ public class CustomUserDetailsService implements UserDetailsService {
         // without the separate flag set would see every nav link/route in
         // the UI but get 403s from every @PreAuthorize check that isn't
         // covered by its own (possibly incomplete) RolePermission rows.
-        if (Boolean.TRUE.equals(user.getIsSuperAdmin()) || user.getRole().getRoleLevel() == RoleLevel.SUPER_ADMIN) {
+        if (!legacySuperBlocked && (Boolean.TRUE.equals(user.getIsSuperAdmin()) || user.getRole().getRoleLevel() == RoleLevel.SUPER_ADMIN)) {
             authorities.add(new SimpleGrantedAuthority("ROLE_SUPER_ADMIN"));
         }
 
@@ -70,7 +73,7 @@ public class CustomUserDetailsService implements UserDetailsService {
         return new org.springframework.security.core.userdetails.User(
                 user.getEmail(),
                 user.getPassword(),
-                Boolean.TRUE.equals(user.getIsActive()) && (user.getOrganization() == null || Boolean.TRUE.equals(user.getOrganization().getIsActive())), 
+                !legacySuperBlocked && Boolean.TRUE.equals(user.getIsActive()) && (user.getOrganization() == null || Boolean.TRUE.equals(user.getOrganization().getIsActive())), 
                 true,
                 true,
                 true,

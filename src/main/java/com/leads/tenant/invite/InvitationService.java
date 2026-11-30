@@ -112,6 +112,28 @@ public class InvitationService {
         return list(orgId).stream().filter(i -> i.id().equals(id)).findFirst().orElseThrow();
     }
 
+    /**
+     * Module 21 (Step 6.7): the owner invitation of a tenant created from the platform console (no tenant actor exists
+     * yet). Org-level role of that organization, no company/branch scope. Same token, email and expiry as {@link #invite}.
+     */
+    @Transactional
+    public long inviteOwner(long organizationId, long roleId, String email, String firstName, String lastName, String inviterName) {
+        String normalized = normalizeEmail(email);
+        if (users.existsByEmail(normalized)) throw new ApiException(ErrorCode.CONFLICT, "This email already has an account.");
+        String orgName = jdbc.queryForObject("SELECT name FROM organizations WHERE id = ?", String.class, organizationId);
+        jdbc.update("UPDATE invitations SET revoked_at = NOW(6) WHERE organization_id = ? AND email = ? AND accepted_at IS NULL AND revoked_at IS NULL",
+                organizationId, normalized);
+        String token = newToken();
+        Timestamp expires = new Timestamp(System.currentTimeMillis() + expiryDays * 86_400_000L);
+        jdbc.update("INSERT INTO invitations (organization_id, email, first_name, last_name, role_id, company_ids, branch_ids, "
+                        + "is_trusted_user, token_hash, invited_by_user_id, expires_at) VALUES (?,?,?,?,?,NULL,NULL,b'0',?,NULL,?)",
+                organizationId, normalized, trim(firstName, 100), trim(lastName, 100), roleId, hash(token), expires);
+        Long id = jdbc.queryForObject("SELECT id FROM invitations WHERE token_hash = ?", Long.class, hash(token));
+        String link = publicUrl.replaceAll("/+$", "") + "/accept-invite?token=" + URLEncoder.encode(token, StandardCharsets.UTF_8);
+        outbox.enqueue(normalized, MailTemplate.INVITE, Map.of("inviterName", inviterName, "organizationName", orgName, "link", link));
+        return id;
+    }
+
     @Transactional(readOnly = true)
     public List<InvitationDto> list(Long organizationId) {
         User actor = access.actor();

@@ -21,6 +21,9 @@ public class TenantAccess {
     private final com.leads.repository.LeadRepository leads;
     private final TenantStatusPolicy statusPolicy;
     private final com.leads.flags.FeatureFlags flags;
+    /** Module 21 (Step 6.7): with platform.realm ON (and no break-glass) the legacy super-admin bypass is off. Null in unit tests = as before. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.leads.platform.LegacySuperAdmin legacySuper;
     /** 01 Part B item 1 kill switch: false = never read the memo (every actor() queries again). */
     @org.springframework.beans.factory.annotation.Value("${app.tenant.actor-memo.enabled:true}")
     private boolean memoEnabled = true;
@@ -72,7 +75,8 @@ public class TenantAccess {
         return user;
     }
     public boolean isSuper(User user) {
-        return Boolean.TRUE.equals(user.getIsSuperAdmin()) || user.getRole().getRoleLevel() == RoleLevel.SUPER_ADMIN;
+        boolean legacy = Boolean.TRUE.equals(user.getIsSuperAdmin()) || user.getRole().getRoleLevel() == RoleLevel.SUPER_ADMIN;
+        return legacy && (legacySuper == null || legacySuper.allowed());
     }
     public void superAdmin() { if (!isSuper(actor())) throw forbidden(); }
     public void permission(String authority) {

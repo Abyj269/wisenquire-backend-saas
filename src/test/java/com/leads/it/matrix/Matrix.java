@@ -70,6 +70,9 @@ public final class Matrix {
         for (EndpointSpec spec : specs()) {
             List<Row> rows = new ArrayList<>();
             rows.add(new Row(spec, RowType.ANON, 'A', null, Slot.A1a, Outcome.UNAUTHENTICATED, spec.request, null));
+            // Module 21 (Step 6.7): with platform.realm ON neither platform staff nor the old super-admin reach tenant data.
+            rows.add(new Row(spec, RowType.PLATFORM_TOKEN, 'A', null, Slot.A1a, Outcome.UNAUTHENTICATED, spec.request, null));
+            rows.add(new Row(spec, RowType.LEGACY_SUPER, 'A', null, Slot.A1a, Outcome.UNAUTHENTICATED, spec.request, null));
             if (spec.scope == EndpointSpec.Scope.PLATFORM) {
                 for (Persona p : Persona.values()) rows.add(new Row(spec, RowType.CFG_SCOPE, 'A', p, Slot.A1a, Outcome.DENIED, spec.request, null));
                 rows.forEach(denials::add);

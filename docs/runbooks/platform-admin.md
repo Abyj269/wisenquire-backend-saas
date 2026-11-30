@@ -9,7 +9,9 @@
   token on `/platform/**` gets 401. `/platform/**` has its own security chain (`PlatformSecurityConfig`).
 - **Support sessions (V91).** A platform user opens a time-boxed session for one tenant user and works in the tenant app
   with a tenant token. Every request made with that token is audited.
-- **Not changed yet:** the old tenant-realm super-admin and the `isSuper` bypass stay until Step 6.7.
+- **Step 6.7: the legacy super-admin is off while the realm is ON.** It cannot sign in, its tokens get 401, it gets no
+  `ROLE_SUPER_ADMIN`, and the `isSuper` bypass is off. With the flag OFF it works as before. The way back is
+  `PLATFORM_BREAK_GLASS.md`.
 
 ## Flag `platform.realm` (V92, default OFF)
 - **OFF (as before).** Every `/platform/**` path answers 404 `FEATURE_DISABLED`, and support-session tokens are refused.
@@ -109,3 +111,23 @@
 ## Rollback
 - Turn `platform.realm` off. Nothing else changes for tenants.
 - V90–V92 only add tables and a flag row. Leave them in place.
+
+## Platform console (Step 6.7)
+Roles below: **A** = PLATFORM_ADMIN, **S** = SUPPORT. Every change is written to `audit_log`, with
+`impersonated_by` = the platform user and `organization_id` = the tenant (NULL for platform-wide changes).
+
+| Endpoint | Who | What |
+|---|---|---|
+| `GET /platform/tenants?q=&page=&size=` | A, S | Search by name, slug, code or id, any user's email, or a WhatsApp `phone_number_id` (exact). `matchedOn` says what matched. |
+| `GET /platform/tenants/{id}` | A, S | The tenant's details. |
+| `GET /platform/tenants/{id}/usage` | A, S | Seats, companies and branches, WhatsApp numbers and messages, AI tokens, broadcasts, export storage, last activity. "This month" is each company's own month. Cost, seat limit and invoices are null until modules 22/23. |
+| `POST /platform/tenants` | A | Creates the org, an "Organization Admin" role, and an owner invitation (email through the outbox). Replaces `POST /tenant/organizations`. |
+| `POST /platform/tenants/{id}/status` | A | `SUSPEND`, `REACTIVATE`, or `EXTEND_TRIAL` with `days`. A reason is required. |
+| `POST /platform/tenants/{id}/business-verification` | A | `{verified, note}`. Module 20 reads it for trials. |
+| `/platform/announcements` | A writes, S reads | Audience ALL, PLAN (matched on `organizations.subscription_plan` until module 22) or ORG. HTML is removed on save. Tenants read `GET /me/announcements`; it is cached for 60 s per org and cleared on write on the same instance. |
+| `/platform/feature-flags` | A writes, S reads | Global defaults and per-org overrides (`set_by = platform:<id>`). `platform.realm` cannot be changed here (409); use SQL. |
+| `/platform/ai-rates` | A writes, FINANCE reads | Platform AI rates. Replaces the legacy `PUT /ai-usage/rates`. |
+
+**First install with the realm ON.** `DataInitializer` seeds the first **platform** admin (`SUPER_ADMIN_EMAIL` /
+`SUPER_ADMIN_PASSWORD`) into `platform_users`, instead of a tenant super-admin. MFA is set up at its first login.
+

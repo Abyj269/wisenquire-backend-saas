@@ -129,7 +129,8 @@ public final class EndpointSpec {
     public record Row(EndpointSpec spec, RowType type, char org, Persona persona, Slot target,
                       Outcome expected, Request request, String knownLeak) {
         public String id() {
-            return type + " " + (persona == null ? "anonymous" : org + ":" + persona) + " -> " + target;
+            String who = persona != null ? org + ":" + persona : type == RowType.PLATFORM_TOKEN ? "platform-admin" : type == RowType.LEGACY_SUPER ? "legacy-super-admin" : "anonymous";
+            return type + " " + who + " -> " + target;
         }
         @Override public String toString() { return spec.key + " | " + id() + " | expect " + expected.describe(); }
     }

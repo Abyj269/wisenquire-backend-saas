@@ -13,7 +13,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 final class MeRows {
 
     static List<EndpointSpec> specs() {
-        return List.of(EndpointSpec.of("GET /me/feature-flags", SELF, (f, s, p) -> get("/me/feature-flags")));
+        return List.of(EndpointSpec.of("GET /me/feature-flags", SELF, (f, s, p) -> get("/me/feature-flags")),
+                // Module 21 (Step 6.7): only my org's / plan's / everyone's announcements (targeting: PlatformToolsIT).
+                EndpointSpec.of("GET /me/announcements", SELF, (f, s, p) -> get("/me/announcements")));
     }
 
     private MeRows() { }

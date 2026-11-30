@@ -36,8 +36,26 @@ class IsolationMatrixIT extends AbstractIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired com.leads.flags.FeatureFlags flags;
 
+    @Autowired com.leads.platform.PlatformTokens platformTokens;
+    @Autowired com.leads.config.JwtTokenProvider jwt;
+    @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
+    @Autowired jakarta.persistence.EntityManager em;
+
+    /** Module 21 (Step 6.7): the two realm rows' tokens. */
+    private String platformToken;
+    private String legacySuperToken;
+
     @org.junit.jupiter.api.BeforeAll
-    void matrixFlagsOn() { Matrix.flagsOn(flags, fixture); }
+    void matrixFlagsOn() {
+        Matrix.flagsOn(flags, fixture);
+        // The realm rows assert the bypass removal, so the whole matrix runs with platform.realm ON (no persona is a super-admin).
+        flags.setDefault(com.leads.flags.FeatureFlag.PLATFORM_REALM, true);
+        String email = "matrix-platform-" + System.nanoTime() + "@platform.it.test";
+        jdbc.update("INSERT INTO platform_users (email, password_hash, roles) VALUES (?, 'not-used', 'PLATFORM_ADMIN')", email);
+        long platformId = jdbc.queryForObject("SELECT id FROM platform_users WHERE email = ?", Long.class, email);
+        platformToken = platformTokens.issue(platformId, email, java.util.EnumSet.of(com.leads.platform.PlatformRole.PLATFORM_ADMIN), 0);
+        legacySuperToken = fixture.inTx(() -> jwt.generateToken(em.find(com.leads.model.entity.User.class, fixture.legacySuperAdmin())));
+    }
 
     static Stream<Row> rows() { return Matrix.rows().stream(); }
 
@@ -51,6 +69,8 @@ class IsolationMatrixIT extends AbstractIntegrationTest {
         Probe probe = new Probe();
         MockHttpServletRequestBuilder request = row.request().build(fixture, row.target(), probe);
         if (row.persona() != null) request.header("Authorization", "Bearer " + fixture.token(row.org(), row.persona()));
+        else if (row.type() == RowType.PLATFORM_TOKEN) request.header("Authorization", "Bearer " + platformToken);
+        else if (row.type() == RowType.LEGACY_SUPER) request.header("Authorization", "Bearer " + legacySuperToken);
         String before = probe.state() == null ? null : probe.state().get();
         Mockito.clearInvocations(graphApi);
 
@@ -76,7 +96,10 @@ class IsolationMatrixIT extends AbstractIntegrationTest {
     }
 
     @AfterAll
-    void matrixFlagsOff() { Matrix.flagsOff(flags, fixture); }
+    void matrixFlagsOff() {
+        Matrix.flagsOff(flags, fixture);
+        flags.setDefault(com.leads.flags.FeatureFlag.PLATFORM_REALM, false);
+    }
 
     @AfterAll
     static void writeReport() throws Exception {

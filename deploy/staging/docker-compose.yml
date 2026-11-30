@@ -64,6 +64,8 @@ services:
       JWT_SECRET: ${JWT_SECRET}
       # Module 21: platform realm token key (scripts/up.sh adds it to an older .env).
       PLATFORM_JWT_SECRET: ${PLATFORM_JWT_SECRET:-}
+      # Module 21 (Step 6.7): break-glass for the legacy super-admin (docs/runbooks/PLATFORM_BREAK_GLASS.md). Keep false.
+      PLATFORM_BREAK_GLASS_LEGACY_SUPER_ADMIN: ${PLATFORM_BREAK_GLASS_LEGACY_SUPER_ADMIN:-false}
       SUPER_ADMIN_EMAIL: ${SUPER_ADMIN_EMAIL}
       SUPER_ADMIN_PASSWORD: ${SUPER_ADMIN_PASSWORD}
       ADS_CREDENTIALS_ENCRYPTION_KEY: ${ADS_CREDENTIALS_ENCRYPTION_KEY}

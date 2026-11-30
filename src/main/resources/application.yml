@@ -90,6 +90,10 @@ app:
     jwt:
       secret: ${PLATFORM_JWT_SECRET:}
       expiration-ms: ${PLATFORM_JWT_EXPIRATION_MS:1800000} # 30 minutes, no refresh
+    # Step 6.7: true = the legacy tenant-realm super-admin works even with platform.realm ON. Emergencies only;
+    # removed one release after the realm is proven in prod (docs/runbooks/PLATFORM_BREAK_GLASS.md).
+    break-glass:
+      legacy-super-admin: ${PLATFORM_BREAK_GLASS_LEGACY_SUPER_ADMIN:false}
   security:
     jwt:
       secret: ${JWT_SECRET:404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}
