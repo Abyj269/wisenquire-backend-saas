@@ -339,6 +339,31 @@ public class WhatsAppWebhookPayload {
         @JsonProperty("recipient_id")
         private String recipientId;
         private List<StatusError> errors;
+        /** Module 23 P3: Meta's per-message pricing (on delivered/read since per-message pricing, July 2025). */
+        private Pricing pricing;
+        /** Module 23 P3: only for free entry points since v24.0; kept for its id. */
+        private Conversation conversation;
+    }
+
+    /** Module 23 P3: statuses[].pricing (checked against Meta's status webhook reference 2026-12-02). */
+    @Getter @Setter @NoArgsConstructor @AllArgsConstructor
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class Pricing {
+        /** Being deprecated by Meta; {@link #type} decides when present. */
+        private Boolean billable;
+        @JsonProperty("pricing_model")
+        private String pricingModel; // PMP (CBP before July 2025)
+        /** regular, free_customer_service, free_entry_point, free_group_customer_service. */
+        private String type;
+        /** marketing, marketing_lite, utility, authentication, authentication-international, service, referral_conversion, group_* ... */
+        private String category;
+        private String subtype;
+    }
+
+    @Getter @Setter @NoArgsConstructor @AllArgsConstructor
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class Conversation {
+        private String id;
     }
 
     @Getter @Setter @NoArgsConstructor @AllArgsConstructor

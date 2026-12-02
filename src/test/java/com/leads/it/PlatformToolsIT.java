@@ -141,10 +141,10 @@ class PlatformToolsIT extends AbstractIntegrationTest {
         assertEquals(204, status(send(delete("/platform/feature-flags/{key}/orgs/{org}", key, d.get("org")), adminToken, null)));
         assertFalse(flags.isOn(FeatureFlag.DOCUMENTS_COMPANY_CODE_PREFIX, d.get("org")));
 
-        String unused = FeatureFlag.WA_COST_DISPLAY.key;
-        boolean before = flags.isOn(FeatureFlag.WA_COST_DISPLAY, null);
+        String unused = FeatureFlag.BILLING_EINVOICE.key;
+        boolean before = flags.isOn(FeatureFlag.BILLING_EINVOICE, null);
         assertEquals(204, status(send(put("/platform/feature-flags/{key}", unused), adminToken, "{\"enabled\":" + !before + "}")));
-        assertEquals(!before, flags.isOn(FeatureFlag.WA_COST_DISPLAY, null));
+        assertEquals(!before, flags.isOn(FeatureFlag.BILLING_EINVOICE, null));
         assertEquals(204, status(send(put("/platform/feature-flags/{key}", unused), adminToken, "{\"enabled\":" + before + "}")));
 
         assertEquals(409, status(send(put("/platform/feature-flags/{key}", "platform.realm"), adminToken, "{\"enabled\":false}")), "the console cannot switch itself off");

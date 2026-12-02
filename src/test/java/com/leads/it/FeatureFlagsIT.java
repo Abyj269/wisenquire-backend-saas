@@ -22,7 +22,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 /** D13 (01 §7 "Flags"): override beats default, eviction on write, jobs resolve by explicit org, DB = enum. */
 class FeatureFlagsIT extends AbstractIntegrationTest {
 
-    private static final FeatureFlag FLAG = FeatureFlag.WA_COST_DISPLAY; // exposed, default off, unused by code yet
+    private static final FeatureFlag FLAG = FeatureFlag.BILLING_EINVOICE; // exposed, default off, unused by code yet
 
     @Autowired FeatureFlags flags;
     @Autowired JdbcTemplate jdbc;

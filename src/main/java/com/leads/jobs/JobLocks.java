@@ -16,6 +16,8 @@ public final class JobLocks {
     public static final String WHATSAPP_CREDENTIAL_MIGRATION = "whatsapp-credential-migration";
     public static final String TENANT_KEY_REENCRYPT = "tenant-key-reencrypt";
     public static final String WHATSAPP_TOKEN_HEALTH = "whatsapp-token-health";
+    public static final String WHATSAPP_COST_ACTUALS = "whatsapp-cost-actuals";
+    public static final String WHATSAPP_COST_ALERTS = "whatsapp-cost-alerts";
 
     private JobLocks() { }
 }

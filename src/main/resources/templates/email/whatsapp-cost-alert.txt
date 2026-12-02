@@ -1,0 +1,10 @@
+[(${productName})]: your WhatsApp costs passed your alert amount
+
+[(${organizationName})], [(${companyName})]: the estimated WhatsApp cost for [(${month})] is [(${estimate})], above your alert amount of [(${threshold})].
+
+This is an estimate from Meta's published rates. Meta bills you directly, and Meta's invoice is authoritative.
+
+See WhatsApp costs:
+[(${link})]
+
+You will get at most one such email per month; change the amount on the WhatsApp costs page.

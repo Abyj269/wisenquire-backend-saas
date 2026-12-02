@@ -280,6 +280,18 @@ public class WhatsAppGraphApiClient {
     }
 
     /**
+     * Module 23 P3: Meta's actual costs for one WhatsApp Business Account, read with the number's own token:
+     * {@code GET /{waba}?fields=currency,pricing_analytics.start().end().granularity().dimensions([PHONE,PRICING_CATEGORY,PRICING_TYPE,COUNTRY])}
+     * (Meta's analytics reference, checked 2026-12-02). Throws {@link WhatsAppApiException}; a token error updates the
+     * number's token status like any other call.
+     */
+    public JsonNode pricingAnalytics(WhatsAppConfiguration config, String wabaId, long startEpoch, long endEpoch, String granularity) {
+        String fields = "currency,pricing_analytics.start(" + startEpoch + ").end(" + endEpoch + ").granularity(" + granularity
+                + ").dimensions(%5BPHONE,PRICING_CATEGORY,PRICING_TYPE,COUNTRY%5D)";
+        return get(config, java.net.URLEncoder.encode(wabaId, java.nio.charset.StandardCharsets.UTF_8) + "?fields=" + fields);
+    }
+
+    /**
      * Step 1 of Meta's Resumable Upload API: opens an upload session for a
      * file of known length/type against the Meta App the access token
      * belongs to. Used only to get a header_handle for template Image/Video/

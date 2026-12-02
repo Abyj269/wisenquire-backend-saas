@@ -1,0 +1,26 @@
+{
+  "priority": 5,
+  "request": {
+    "method": "GET",
+    "urlPathPattern": "/v20.0/stg-cost-[^/]+",
+    "queryParameters": { "fields": { "contains": "pricing_analytics" } }
+  },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": {
+      "currency": "USD",
+      "pricing_analytics": {
+        "data": [
+          {
+            "data_points": [
+              { "start": 1796020200, "end": 1796022000, "phone_number": "97145550100", "country": "IN", "pricing_type": "REGULAR", "pricing_category": "MARKETING", "volume": 2, "cost": 0.0214 },
+              { "start": 1796020200, "end": 1796022000, "phone_number": "97145550100", "country": "AE", "pricing_type": "FREE_CUSTOMER_SERVICE", "pricing_category": "SERVICE", "volume": 5, "cost": 0 }
+            ]
+          }
+        ]
+      },
+      "id": "stg-cost-waba"
+    }
+  }
+}

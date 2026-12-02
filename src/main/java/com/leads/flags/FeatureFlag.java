@@ -52,8 +52,12 @@ public enum FeatureFlag {
     WA_BYO_SETUP("wa.byo_setup", true, "module-11", "2028-06-30"),
     /** Module 11 P3 (V78): daily token health check and admin emails for expired or revoked WhatsApp tokens. Default OFF = no checks. */
     WA_TOKEN_HEALTH("wa.token_health", true, "module-11", "2028-06-30"),
+    /** Module 23 P3 (V105): capture of Meta's per-message pricing, estimates and the WhatsApp cost views. Default OFF = nothing captured, views empty. */
     WA_COST_DISPLAY("wa.cost_display", true, "module-23", "2028-06-30"),
+    /** Module 23 P3 (V107): the tenant-set monthly limit on business-initiated sends (WhatsAppSendLimit). Default OFF = never checked. */
     WA_TENANT_SEND_LIMIT("wa.tenant_send_limit", true, "module-23", "2028-06-30"),
+    /** Module 23 P3 (V107): daily sync of actual costs from Meta's pricing analytics with the tenant's own token. Default OFF = estimates only. */
+    WA_COST_ACTUALS_SYNC("wa.cost_actuals_sync", true, "module-23", "2028-06-30"),
     BILLING_ENFORCE("billing.enforce", true, "module-22", "2028-06-30"),
     BILLING_EINVOICE("billing.einvoice", true, "module-22", "2028-06-30"),
     BRANDING_RUNTIME("branding.runtime", true, "module-24", "2028-06-30");

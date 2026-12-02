@@ -120,3 +120,13 @@ setup info, Meta's GET verification, webhook signatures with the number's own ap
 expired token (`details.metaCode` 190), and an expired token found by "test connection" that emails the admin once
 (Mailpit). The Meta mock answers `expired-*` phone number IDs with error 190 (`meta-mock/mappings/62-expired-token.json`).
 After adding mappings, `docker compose restart meta-mock`. Details: `docs/runbooks/whatsapp-byo.md`.
+
+## WhatsApp cost display e2e (Step 7.5)
+`bash scripts/e2e-whatsapp-costs.sh [org-admin-email] [other-org-admin-email]` turns `wa.cost_display` and
+`wa.cost_actuals_sync` on for the first admin's organization, adds a test rate (IN / MARKETING 0.80 in the company's
+currency, source note `e2e-7.5`) and restarts the API with both cost jobs every 20 s (`STAGING_COST_ACTUALS_CRON`,
+`STAGING_COST_ALERTS_CRON`; defaults 05:10 daily and hourly). It checks, against the Meta mock: signed status webhooks
+with Meta's pricing (one charge per wamid, the number's own organization, the estimate), the cost view and its label,
+another organization's admin refused, the alert email (once), and actual costs read from the mock's pricing analytics
+(`meta-mock/mappings/63-pricing-analytics.json`, accounts named `stg-cost-*`). On exit the flags, the test rate and the
+schedules go back to normal. Details: `docs/runbooks/whatsapp-costs.md`.

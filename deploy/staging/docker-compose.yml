@@ -88,6 +88,9 @@ services:
       WHATSAPP_CLOUDAPI_BASEURL: http://meta-mock:8080/v20.0
       ADS_META_BASEURL: http://meta-mock:8080/v20.0
       WHATSAPP_VERIFY_TOKEN: ${WHATSAPP_VERIFY_TOKEN}
+      # Step 7.5 (module 23): the cost jobs' schedules; scripts/e2e-whatsapp-costs.sh runs them every 20 s while it tests.
+      WHATSAPP_COST_ACTUALS_CRON: ${STAGING_COST_ACTUALS_CRON:-0 10 5 * * *}
+      WHATSAPP_COST_ALERTS_CRON: ${STAGING_COST_ALERTS_CRON:-0 15 * * * *}
       # Step 6.3: access-token lifetime with flag auth.refresh_tokens on (15 min); scripts/e2e-auth.sh shortens it.
       APP_SECURITY_JWT_ACCESSEXPIRATIONMS: ${STAGING_ACCESS_TOKEN_MS:-900000}
       # Step 6.4: tenant exports go to the staging object storage (SeaweedFS, S3-compatible).

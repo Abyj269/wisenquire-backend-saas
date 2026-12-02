@@ -38,6 +38,7 @@ public final class Matrix {
         all.addAll(DeliveryRows.specs());
         all.addAll(DeliverySettingsRows.specs());
         all.addAll(WhatsAppConfigRows.specs());
+        all.addAll(WhatsAppCostRows.specs());
         all.addAll(WhatsAppTemplateRows.specs());
         all.addAll(WhatsAppScheduleRows.specs());
         all.addAll(SavedReplyRows.specs());

@@ -110,11 +110,11 @@ public class WhatsAppTokenStatusStore {
         vars.put("problem", MetaErrors.describe(metaCode != null ? metaCode : status == MetaErrors.TokenStatus.EXPIRED ? MetaErrors.TOKEN_EXPIRED
                 : MetaErrors.PERMISSION_DENIED, null));
         vars.put("link", publicUrl.replaceAll("/+$", "") + "/whatsapp-setup");
-        for (String email : recipients(org)) outbox.enqueue(email, MailTemplate.WHATSAPP_TOKEN_PROBLEM, vars);
+        for (String email : adminRecipients(org)) outbox.enqueue(email, MailTemplate.WHATSAPP_TOKEN_PROBLEM, vars);
     }
 
-    /** The org owner and active org- or company-level users who may edit the WhatsApp setup. */
-    private List<String> recipients(long org) {
+    /** The org owner and active org- or company-level users who may edit the WhatsApp setup (also the module 23 cost alert). */
+    public List<String> adminRecipients(long org) {
         return jdbc.queryForList("SELECT DISTINCT email FROM ("
                 + " SELECT u.email FROM users u JOIN roles r ON r.id = u.role_id JOIN role_permissions rp ON rp.role_id = r.id"
                 + "  WHERE u.organization_id = ? AND u.is_active = 1 AND rp.module_name = 'COMPANY_BRANCH_SETTINGS' AND rp.can_edit = 1"

@@ -176,6 +176,16 @@ whatsapp:
   token-health:
     cron: "0 40 4 * * *"
     pause-ms: 500
+  # Module 23 P3 (flag wa.cost_actuals_sync): daily read of Meta's actual costs per WhatsApp account with the tenant's
+  # own token, the last lookback-days in half-hour buckets (DAILY = UTC days). Runbook: docs/runbooks/whatsapp-costs.md
+  cost-actuals:
+    cron: "0 10 5 * * *"
+    lookback-days: 3
+    granularity: HALF_HOUR
+    pause-ms: 500
+  # Module 23 P3 (flag wa.cost_display): hourly check of the tenant-set cost alert amounts (one email per company month).
+  cost-alerts:
+    cron: "0 15 * * * *"
 
 # Actuator (plan Phase 0, D10). Default for every deployment, including the
 # live WAR: only "health" is exposed, without details, at

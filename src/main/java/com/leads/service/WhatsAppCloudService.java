@@ -69,6 +69,8 @@ public class WhatsAppCloudService {
     private final LanguageDetectionService languageDetectionService;
     /** Module 11 P3: wa.byo_setup refuses the built-in default verify token. */
     private final com.leads.flags.FeatureFlags featureFlags;
+    /** Module 23 P3: Meta's per-message pricing from status webhooks (wa.cost_display). */
+    private final com.leads.whatsapp.cost.WhatsAppChargeCapture chargeCapture;
 
     @Value("${whatsapp.cloud-api.verify-token:LEAD_SYSTEM_SECURE_VERIFY_TOKEN_2026}")
     private String defaultVerifyToken;
@@ -143,9 +145,18 @@ public class WhatsAppCloudService {
                             catch (RuntimeException ex) { log.warn("Automation hand-off failed for inbound {}: {}",msg.getId(),ex.getMessage()); }
                         }
                     }
-                    if(val.getStatuses()!=null) for(var receipt:val.getStatuses()) tx.executeWithoutResult(status -> {
-                        receipts.record(number, receipt);
-                    });
+                    Long branchId = config.getBranch().getId();
+                    if(val.getStatuses()!=null) for(var receipt:val.getStatuses()) {
+                        tx.executeWithoutResult(status -> {
+                            receipts.record(number, receipt);
+                        });
+                        // Module 23 P3: Meta's price for the message (flag wa.cost_display), attributed to this number's
+                        // org/company/branch. Separate from the receipt, so a pricing problem never loses a status.
+                        if (receipt.getPricing() != null) {
+                            try { chargeCapture.capture(companyId, branchId, number, receipt); }
+                            catch (RuntimeException ex) { log.warn("WhatsApp charge capture failed for status {}: {}", receipt.getId(), ex.getClass().getSimpleName()); }
+                        }
+                    }
                 });
             }
         }

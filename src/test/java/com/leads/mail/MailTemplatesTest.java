@@ -20,7 +20,7 @@ class MailTemplatesTest {
 
     @Test
     void allTemplatesRenderHtmlAndText() {
-        assertEquals(12, MailTemplate.values().length); // Step 7.4: + WHATSAPP_TOKEN_PROBLEM
+        assertEquals(13, MailTemplate.values().length); // Step 7.4: + WHATSAPP_TOKEN_PROBLEM; Step 7.5: + WHATSAPP_COST_ALERT
         for (MailTemplate t : MailTemplate.values()) {
             MailProvider.OutgoingMail m = renderer.render("someone@example.test", t, sample(t));
             assertEquals(t.subject, m.subject());

@@ -84,6 +84,12 @@ whatsapp:
   token-health:
     cron: "-"
     pause-ms: 0
+  # Step 7.5: the cost jobs are triggered by the tests themselves.
+  cost-actuals:
+    cron: "-"
+    pause-ms: 0
+  cost-alerts:
+    cron: "-"
   receipts:
     initial-delay-ms: 86400000
     reconcile-ms: 86400000
