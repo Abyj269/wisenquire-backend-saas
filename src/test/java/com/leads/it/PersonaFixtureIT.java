@@ -91,7 +91,8 @@ class PersonaFixtureIT extends AbstractIntegrationTest {
         // Step 6.9a: + 4 public sign-up / legal (exempt) + POST /me/legal-acceptances = 237.
         // Step 7.1: + 7 platform plan endpoints (exempt) + GET /me/entitlements = 245.
         // Step 7.3b: + 2 platform data-key endpoints (exempt) = 247.
-        assertEquals(247, EndpointCatalog.discover(mappings).size());
+        // Step 7.4: + GET /whatsapp/configs/{id}/setup (matrix rows) = 248.
+        assertEquals(248, EndpointCatalog.discover(mappings).size());
     }
 
 

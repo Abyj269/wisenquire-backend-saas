@@ -80,6 +80,10 @@ crypto:
     check-ms: 86400000
     initial-delay-ms: 86400000
 whatsapp:
+  # Step 7.4: the token-health job is triggered by the tests themselves.
+  token-health:
+    cron: "-"
+    pause-ms: 0
   receipts:
     initial-delay-ms: 86400000
     reconcile-ms: 86400000

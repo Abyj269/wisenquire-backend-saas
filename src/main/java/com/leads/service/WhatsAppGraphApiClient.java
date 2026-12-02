@@ -35,6 +35,8 @@ public class WhatsAppGraphApiClient {
 
     private final RestTemplate restTemplate;
     private final ObjectMapper objectMapper;
+    /** Module 11 P3: an expired or revoked token reported by any call updates the number's token status. */
+    private final com.leads.whatsapp.WhatsAppTokenStatusStore tokenStatus;
 
     @Value("${whatsapp.cloud-api.base-url:https://graph.facebook.com/v20.0}")
     private String defaultBaseUrl;
@@ -180,7 +182,7 @@ public class WhatsAppGraphApiClient {
             if (id == null) throw new WhatsAppApiException("Meta media upload did not return an id.");
             return id.asText();
         } catch (HttpStatusCodeException ex) {
-            throw toApiException(ex);
+            throw toApiException(config, ex);
         } catch (ResourceAccessException ex) {
             throw new WhatsAppApiException("Could not reach Meta's WhatsApp API — check network access and the base URL.", ex);
         } catch (WhatsAppApiException ex) {
@@ -243,7 +245,7 @@ public class WhatsAppGraphApiClient {
             ResponseEntity<byte[]> response = restTemplate.exchange(urlNode.asText(), HttpMethod.GET, entity, byte[].class);
             return response.getBody();
         } catch (HttpStatusCodeException ex) {
-            throw toApiException(ex);
+            throw toApiException(config, ex);
         } catch (ResourceAccessException ex) {
             throw new WhatsAppApiException("Could not reach Meta's WhatsApp API — check network access and the base URL.", ex);
         }
@@ -252,6 +254,29 @@ public class WhatsAppGraphApiClient {
     /** Used by the "Test Connection" action on the branch config screen. */
     public JsonNode getPhoneNumberInfo(WhatsAppConfiguration config) {
         return get(config, config.getPhoneNumberId() + "?fields=verified_name,display_phone_number,quality_rating,code_verification_status");
+    }
+
+    /**
+     * Module 11 P3: when the number's access token expires, from Meta's debug_token endpoint (authenticated with the
+     * number's own app: "{appId}|{appSecret}", so both must be set). Empty when the token never expires. Throws {@link WhatsAppApiException} on a Meta error.
+     */
+    public java.util.Optional<java.time.Instant> tokenExpiry(WhatsAppConfiguration config) {
+        if (config.getAppId() == null || config.getAppId().isBlank() || config.getAppSecret() == null || config.getAppSecret().isBlank())
+            throw new IllegalArgumentException("The token expiry can only be checked with the App ID and app secret.");
+        String url = resolveBaseUrl() + "/debug_token?input_token=" + java.net.URLEncoder.encode(config.getAccessToken(), java.nio.charset.StandardCharsets.UTF_8);
+        HttpEntity<Void> entity = new HttpEntity<>(authHeaders(config.getAppId() + "|" + config.getAppSecret()));
+        try {
+            ResponseEntity<String> response = restTemplate.exchange(java.net.URI.create(url), HttpMethod.GET, entity, String.class);
+            JsonNode data = objectMapper.readTree(response.getBody()).path("data");
+            long expiresAt = data.path("expires_at").asLong(0);
+            return expiresAt <= 0 ? java.util.Optional.empty() : java.util.Optional.of(java.time.Instant.ofEpochSecond(expiresAt));
+        } catch (HttpStatusCodeException ex) {
+            throw toApiException(null, ex); // an error here is about the app credentials, not the number's token: no status change
+        } catch (ResourceAccessException ex) {
+            throw new WhatsAppApiException("Could not reach Meta's WhatsApp API — check network access and the base URL.", ex);
+        } catch (Exception ex) {
+            throw new WhatsAppApiException("Unexpected error checking the token with Meta: " + ex.getMessage(), ex);
+        }
     }
 
     /**
@@ -277,7 +302,7 @@ public class WhatsAppGraphApiClient {
             if (id == null) throw new WhatsAppApiException("Meta did not return an upload session id.");
             return id.asText();
         } catch (HttpStatusCodeException ex) {
-            throw toApiException(ex);
+            throw toApiException(config, ex);
         } catch (ResourceAccessException ex) {
             throw new WhatsAppApiException("Could not reach Meta's WhatsApp API — check network access and the base URL.", ex);
         } catch (WhatsAppApiException ex) {
@@ -301,7 +326,7 @@ public class WhatsAppGraphApiClient {
             if (handle == null) throw new WhatsAppApiException("Meta did not return a header handle for the uploaded media.");
             return handle.asText();
         } catch (HttpStatusCodeException ex) {
-            throw toApiException(ex);
+            throw toApiException(config, ex);
         } catch (ResourceAccessException ex) {
             throw new WhatsAppApiException("Could not reach Meta's WhatsApp API — check network access and the base URL.", ex);
         } catch (WhatsAppApiException ex) {
@@ -351,7 +376,7 @@ public class WhatsAppGraphApiClient {
         try {
             restTemplate.exchange(url, HttpMethod.DELETE, entity, String.class);
         } catch (HttpStatusCodeException ex) {
-            throw toApiException(ex);
+            throw toApiException(config, ex);
         } catch (ResourceAccessException ex) {
             throw new WhatsAppApiException("Could not reach Meta's WhatsApp API — check network access and the base URL.", ex);
         }
@@ -364,7 +389,7 @@ public class WhatsAppGraphApiClient {
             ResponseEntity<String> response = restTemplate.postForEntity(url, entity, String.class);
             return objectMapper.readTree(response.getBody());
         } catch (HttpStatusCodeException ex) {
-            throw toApiException(ex);
+            throw toApiException(config, ex);
         } catch (ResourceAccessException ex) {
             throw new WhatsAppApiException("Could not reach Meta's WhatsApp API — check network access and the base URL.", ex);
         } catch (Exception ex) {
@@ -379,7 +404,7 @@ public class WhatsAppGraphApiClient {
             ResponseEntity<String> response = restTemplate.exchange(java.net.URI.create(url), HttpMethod.GET, entity, String.class);
             return objectMapper.readTree(response.getBody());
         } catch (HttpStatusCodeException ex) {
-            throw toApiException(ex);
+            throw toApiException(config, ex);
         } catch (ResourceAccessException ex) {
             throw new WhatsAppApiException("Could not reach Meta's WhatsApp API — check network access and the base URL.", ex);
         } catch (Exception ex) {
@@ -407,18 +432,28 @@ public class WhatsAppGraphApiClient {
         return "wamid." + System.currentTimeMillis();
     }
 
-    private WhatsAppApiException toApiException(HttpStatusCodeException ex) {
+    /**
+     * Module 11 P3: keeps Meta's error code and sub-code, turns the known codes into a short action message
+     * ({@link com.leads.whatsapp.MetaErrors}) and reports token problems for this number. Never logs the token.
+     */
+    private WhatsAppApiException toApiException(WhatsAppConfiguration config, HttpStatusCodeException ex) {
         String reason = ex.getStatusCode().toString();
+        Integer code = null;
+        Integer subcode = null;
         try {
             JsonNode body = objectMapper.readTree(ex.getResponseBodyAsString());
             JsonNode error = body.get("error");
-            if (error != null && error.get("message") != null) {
-                reason = error.get("message").asText();
+            if (error != null) {
+                if (error.get("message") != null) reason = error.get("message").asText();
+                if (error.hasNonNull("code") && error.get("code").canConvertToInt()) code = error.get("code").asInt();
+                if (error.hasNonNull("error_subcode") && error.get("error_subcode").canConvertToInt()) subcode = error.get("error_subcode").asInt();
             }
         } catch (Exception ignored) {
             // Meta didn't return the expected error shape — fall back to the raw status.
         }
-        log.warn("WhatsApp Graph API call failed: {}", reason);
-        return new WhatsAppApiException(reason);
+        log.warn("WhatsApp Graph API call failed: code={} subcode={} {}", code, subcode, reason);
+        WhatsAppApiException api = new WhatsAppApiException(com.leads.whatsapp.MetaErrors.describe(code, reason), ex, code, subcode);
+        if (tokenStatus != null) tokenStatus.onMetaError(config, api);
+        return api;
     }
 }

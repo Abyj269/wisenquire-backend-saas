@@ -20,7 +20,9 @@ public enum MailTemplate {
     ACCOUNT_SUSPENDED("account-suspended", "Your account is suspended", List.of("organizationName", "link")),
     ACCOUNT_CANCELLED("account-cancelled", "Your account is closed", List.of("organizationName", "purgeDate", "link")),
     /** Module 20 (Step 6.9a): someone signed up with an email that already has an account (the page never says so). */
-    ACCOUNT_EXISTS("account-exists", "You already have an account", List.of("link"));
+    ACCOUNT_EXISTS("account-exists", "You already have an account", List.of("link")),
+    /** Module 11 P3 (Step 7.4): a WhatsApp number's token expired or lost its permission (at most once a day per number). */
+    WHATSAPP_TOKEN_PROBLEM("whatsapp-token-problem", "Your WhatsApp connection needs attention", List.of("organizationName", "phoneNumber", "branchName", "problem", "link"));
 
     public final String file;
     public final String subject;

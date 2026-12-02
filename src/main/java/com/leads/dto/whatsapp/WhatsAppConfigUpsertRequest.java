@@ -28,7 +28,8 @@ public class WhatsAppConfigUpsertRequest {
     /** Left blank on update to keep the previously saved token unchanged. */
     private String accessToken;
 
-    @NotBlank(message = "Webhook verify token is required")
+    /** Module 11 P3: optional; generated when empty, and always generated with wa.byo_setup on. */
+    @jakarta.validation.constraints.Size(max = 100, message = "The verify token can have at most 100 characters")
     private String verifyToken;
 
     private String appSecret;

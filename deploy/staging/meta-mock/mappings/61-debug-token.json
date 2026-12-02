@@ -1,0 +1,9 @@
+{
+  "priority": 6,
+  "request": { "method": "GET", "urlPath": "/v20.0/debug_token" },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": { "data": { "is_valid": true, "expires_at": 0, "scopes": ["business_management", "whatsapp_business_management", "whatsapp_business_messaging"] } }
+  }
+}

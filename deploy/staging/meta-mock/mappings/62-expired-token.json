@@ -1,0 +1,9 @@
+{
+  "priority": 1,
+  "request": { "method": "ANY", "urlPattern": "/v20.0/expired-[^/?]+.*" },
+  "response": {
+    "status": 401,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": { "error": { "message": "Error validating access token: Session has expired", "type": "OAuthException", "code": 190, "error_subcode": 463 } }
+  }
+}

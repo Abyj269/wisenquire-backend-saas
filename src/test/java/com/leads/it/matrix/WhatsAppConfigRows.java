@@ -32,7 +32,7 @@ final class WhatsAppConfigRows {
                         .onlyFor(MANAGERS).deniedFor(AGENTS),
                 EndpointSpec.of("POST /whatsapp/configs", BRANCH, (f, s, p) -> withJson(post("/whatsapp/configs"), json(
                         "branchId", f.branch(s), "phoneNumberId", "it-new-pnid-" + f.phone(), "wabaId", "it-new-waba",
-                        "accessToken", "it-not-a-real-token", "appSecret", "it-not-a-real-secret", "verifyToken", "it-verify-new")))
+                        "accessToken", "it-not-a-real-token", "appSecret", "it-not-a-real-secret", "verifyToken", "it-verify-new-" + f.phone())))
                         .onlyFor(MANAGERS).deniedFor(AGENTS),
                 EndpointSpec.of("DELETE /whatsapp/configs/{id}", BRANCH, (f, s, p) -> {
                     Long id = fresh(f, s);
@@ -40,6 +40,9 @@ final class WhatsAppConfigRows {
                     return delete("/whatsapp/configs/{id}", id);
                 }).onlyFor(MANAGERS).deniedFor(AGENTS),
                 EndpointSpec.of("POST /whatsapp/configs/{id}/test", BRANCH, (f, s, p) -> post("/whatsapp/configs/{id}/test", f.config(s)))
+                        .onlyFor(MANAGERS).deniedFor(AGENTS),
+                // Module 11 P3 (Step 7.4): what to paste into the Meta app; another org's/company's/branch's number is refused.
+                EndpointSpec.of("GET /whatsapp/configs/{id}/setup", BRANCH, (f, s, p) -> get("/whatsapp/configs/{id}/setup", f.config(s)))
                         .onlyFor(MANAGERS).deniedFor(AGENTS));
     }
 

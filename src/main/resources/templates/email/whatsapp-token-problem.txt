@@ -1,0 +1,7 @@
+[(${productName})]: your WhatsApp connection needs attention
+
+[(${organizationName})]: WhatsApp messages from [(${phoneNumber})] ([(${branchName})]) cannot be sent.
+[(${problem})]
+
+Use a permanent system-user token (Meta Business Settings > System users) so this does not happen again, then enter it under WhatsApp Setup:
+[(${link})]

@@ -27,4 +27,11 @@ public class WhatsAppConfigDto {
     private Boolean isActive;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+    /** Module 11 P3: OK, EXPIRING, EXPIRED, REVOKED or UNKNOWN (wa.token_health). */
+    private String tokenStatus;
+    private LocalDateTime tokenCheckedAt;
+    /** When Meta says the token expires; null = never or not known. */
+    private LocalDateTime tokenExpiresAt;
+    /** Meta error code of the last failed check, e.g. 190. */
+    private Integer tokenMetaCode;
 }

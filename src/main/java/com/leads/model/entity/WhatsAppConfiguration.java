@@ -77,6 +77,20 @@ public class WhatsAppConfiguration implements com.leads.crypto.CredentialOwner {
     @UpdateTimestamp
     private LocalDateTime updatedAt;
 
+    // Module 11 P3 (V78): token health, read-only here. Only WhatsAppTokenStatusStore writes these columns (JDBC),
+    // so a config save never overwrites a status the health check or a failed send has just set.
+    @Column(name = "token_status", insertable = false, updatable = false)
+    private String tokenStatus;
+
+    @Column(name = "token_checked_at", insertable = false, updatable = false)
+    private LocalDateTime tokenCheckedAt;
+
+    @Column(name = "token_expires_at", insertable = false, updatable = false)
+    private LocalDateTime tokenExpiresAt;
+
+    @Column(name = "token_meta_code", insertable = false, updatable = false)
+    private Integer tokenMetaCode;
+
     /** Module 11 P2: the company whose organization's data key encrypts the credentials. */
     @Override
     public Long credentialCompanyId() { return company == null ? null : company.getId(); }

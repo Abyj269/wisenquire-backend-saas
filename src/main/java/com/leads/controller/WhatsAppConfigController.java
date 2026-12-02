@@ -62,6 +62,16 @@ public class WhatsAppConfigController {
         return ResponseEntity.noContent().build();
     }
 
+    @GetMapping("/{id}/setup")
+    @PreAuthorize("hasAuthority('ROLE_SUPER_ADMIN') or hasAuthority('COMPANY_BRANCH_SETTINGS:VIEW')")
+    @io.swagger.v3.oas.annotations.Operation(summary = "What to paste into your Meta app, and the number's token health",
+            description = "Module 11 P3: the Callback URL and this number's verify token for the Meta app's webhook settings, the webhook "
+                    + "fields to subscribe, the permissions the system-user token needs, links to Meta's setup pages, and the token status "
+                    + "(OK, EXPIRING, EXPIRED, REVOKED, UNKNOWN) with an action message when it needs attention.")
+    public ResponseEntity<com.leads.dto.whatsapp.WhatsAppSetupInfo> setup(@PathVariable Long id) {
+        return ResponseEntity.ok(configService.setupInfo(id));
+    }
+
     @PostMapping("/{id}/test")
     @PreAuthorize("hasAuthority('ROLE_SUPER_ADMIN') or hasAuthority('COMPANY_BRANCH_SETTINGS:VIEW')")
     @Operation(summary = "Test a branch's WhatsApp connection against Meta's Graph API")

@@ -109,6 +109,8 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(WhatsAppApiException.class)
     public ResponseEntity<Map<String, Object>> handleWhatsAppApi(WhatsAppApiException ex) {
+        // Module 11 P3: Meta's error code (details.metaCode) so the screen can show the right guidance.
+        if (ex.getMetaCode() != null) return respond(ErrorCode.UPSTREAM_ERROR, ex.getMessage(), Map.of("provider", "WHATSAPP", "metaCode", ex.getMetaCode()));
         return respond(ErrorCode.UPSTREAM_ERROR, ex.getMessage(), Map.of("provider", "WHATSAPP"));
     }
 

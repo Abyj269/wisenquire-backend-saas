@@ -67,6 +67,8 @@ public class WhatsAppCloudService {
     private final WhatsAppMediaService mediaService;
     private final WhatsAppScheduleService scheduleService;
     private final LanguageDetectionService languageDetectionService;
+    /** Module 11 P3: wa.byo_setup refuses the built-in default verify token. */
+    private final com.leads.flags.FeatureFlags featureFlags;
 
     @Value("${whatsapp.cloud-api.verify-token:LEAD_SYSTEM_SECURE_VERIFY_TOKEN_2026}")
     private String defaultVerifyToken;
@@ -92,7 +94,10 @@ public class WhatsAppCloudService {
         // Meta's webhook subscription is app-level, not per-phone-number, so a
         // match against the fallback default OR any branch's own verify token
         // (in case a company's Meta App uses its own) both count as valid.
-        return defaultVerifyToken.equals(token) || configRepo.findByVerifyToken(token).isPresent();
+        // Module 11 P3: with wa.byo_setup on (platform default), only a number's own verify token is accepted; the
+        // built-in default token is refused.
+        boolean defaultAllowed = !featureFlags.isOn(com.leads.flags.FeatureFlag.WA_BYO_SETUP, null);
+        return (defaultAllowed && defaultVerifyToken.equals(token)) || configRepo.findByVerifyToken(token).isPresent();
     }
 
     public void processWebhookPayload(WhatsAppWebhookPayload payload) {

@@ -112,3 +112,11 @@ Terminate TLS at the load balancer and set `ALLOWED_ORIGINS` to the real staging
   4. Returns staging to one instance.
 - Exit 0 = PASS. Evidence: `target/staging-evidence/two-instances-<timestamp>.txt` (backend repo; copy it elsewhere before the next `mvn clean`).
 
+
+## WhatsApp BYO setup e2e (Step 7.4)
+`bash scripts/e2e-whatsapp-byo.sh [org-admin-email]` turns `wa.byo_setup` and `wa.token_health` on for that admin's
+organization and checks, against the Meta mock: guided connect (server-made verify token, display number from Meta),
+setup info, Meta's GET verification, webhook signatures with the number's own app secret, a refused save with an
+expired token (`details.metaCode` 190), and an expired token found by "test connection" that emails the admin once
+(Mailpit). The Meta mock answers `expired-*` phone number IDs with error 190 (`meta-mock/mappings/62-expired-token.json`).
+After adding mappings, `docker compose restart meta-mock`. Details: `docs/runbooks/whatsapp-byo.md`.

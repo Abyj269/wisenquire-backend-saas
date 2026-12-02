@@ -64,7 +64,7 @@ class WhatsAppTemplateLifecycleTest {
     }
     @Test void templatePaginationPreservesEncodedCursorAndLiveCategoryFields() {
         var rest = new RestTemplate(); var http = MockRestServiceServer.bindTo(rest).build();
-        var graph = new WhatsAppGraphApiClient(rest, mapper);
+        var graph = new WhatsAppGraphApiClient(rest, mapper, null); // module 11 P3: no token-status store in this unit test
         ReflectionTestUtils.setField(graph, "defaultBaseUrl", "https://graph.facebook.com/v20.0");
         http.expect(request -> assertTrue(request.getURI().getQuery().contains("correct_category")))
             .andRespond(withSuccess("{\"data\":[{\"id\":\"1\"}],\"paging\":{\"next\":\"https://graph.facebook.com/next\",\"cursors\":{\"after\":\"a+b&c\"}}}", MediaType.APPLICATION_JSON));

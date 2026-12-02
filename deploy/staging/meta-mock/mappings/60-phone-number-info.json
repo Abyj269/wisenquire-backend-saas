@@ -1,0 +1,13 @@
+{
+  "priority": 6,
+  "request": {
+    "method": "GET",
+    "urlPathPattern": "/v20.0/(?!mock-media|debug_token)[^/]+",
+    "queryParameters": { "fields": { "contains": "display_phone_number" } }
+  },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": { "verified_name": "Staging Mock Business", "display_phone_number": "+971 4 555 0100", "quality_rating": "GREEN", "code_verification_status": "VERIFIED" }
+  }
+}
