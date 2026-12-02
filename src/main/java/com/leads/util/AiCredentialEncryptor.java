@@ -21,12 +21,15 @@ public class AiCredentialEncryptor implements AttributeConverter<String, String>
     @Override
     public String convertToDatabaseColumn(String attribute) {
         if (attribute == null) return null;
+        Long org = com.leads.crypto.TenantSecrets.writingFor(); // module 11 P2: the org's own data key while crypto.tenant_keys is on
+        if (org != null) return com.leads.crypto.TenantSecrets.seal(org, attribute);
         return PREFIX + delegate.convertToDatabaseColumn(attribute);
     }
 
     @Override
     public String convertToEntityAttribute(String dbData) {
         if (dbData == null) return null;
+        if (com.leads.crypto.TenantSecrets.isV2(dbData)) return com.leads.crypto.TenantSecrets.open(dbData);
         String raw = dbData.startsWith(PREFIX) ? dbData.substring(PREFIX.length()) : dbData;
         return delegate.convertToEntityAttribute(raw);
     }

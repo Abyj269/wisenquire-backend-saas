@@ -72,6 +72,13 @@ email:
   outbox:
     check-ms: 86400000
     initial-delay-ms: 86400000
+# Step 7.3b: test-only master keys (random, never used outside the IT profile); the job is triggered by the tests.
+crypto:
+  tenant-kek: G+QRjafIVUASq7OKdt50BZlpsa8v9etSmg7NeTCWxjo=
+  tenant-kek-previous: VqXITHZ39/7gZXvig3X817ebogwEAneEOXR8jtzWJQY=
+  reencrypt:
+    check-ms: 86400000
+    initial-delay-ms: 86400000
 whatsapp:
   receipts:
     initial-delay-ms: 86400000

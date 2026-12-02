@@ -25,7 +25,7 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class AiProviderConfig {
+public class AiProviderConfig implements com.leads.crypto.CredentialOwner {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -87,4 +87,8 @@ public class AiProviderConfig {
 
     @UpdateTimestamp
     private LocalDateTime updatedAt;
+
+    /** Module 11 P2: the company whose organization's data key encrypts the credentials. */
+    @Override
+    public Long credentialCompanyId() { return company == null ? null : company.getId(); }
 }

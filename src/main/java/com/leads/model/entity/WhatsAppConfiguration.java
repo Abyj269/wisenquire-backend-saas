@@ -15,7 +15,7 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class WhatsAppConfiguration {
+public class WhatsAppConfiguration implements com.leads.crypto.CredentialOwner {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -76,4 +76,8 @@ public class WhatsAppConfiguration {
 
     @UpdateTimestamp
     private LocalDateTime updatedAt;
+
+    /** Module 11 P2: the company whose organization's data key encrypts the credentials. */
+    @Override
+    public Long credentialCompanyId() { return company == null ? null : company.getId(); }
 }

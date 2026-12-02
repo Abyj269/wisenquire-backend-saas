@@ -3,7 +3,7 @@ package com.leads.model.entity;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.leads.model.enums.AdProvider;
 import com.leads.model.enums.AdSyncStatus;
-import com.leads.util.AdCredentialEncryptor;
+import com.leads.util.AdTenantCredentialEncryptor;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
@@ -38,7 +38,7 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class AdAccountConnection {
+public class AdAccountConnection implements com.leads.crypto.CredentialOwner {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -74,8 +74,8 @@ public class AdAccountConnection {
 
     // ==================== Meta-only ====================
 
-    @Convert(converter = AdCredentialEncryptor.class)
-    @Column(length = 700)
+    @Convert(converter = AdTenantCredentialEncryptor.class)
+    @Column(length = 1024)
     private String accessToken;
 
     @Column(length = 100)
@@ -83,19 +83,19 @@ public class AdAccountConnection {
 
     // ==================== Google-only ====================
 
-    @Convert(converter = AdCredentialEncryptor.class)
-    @Column(length = 700)
+    @Convert(converter = AdTenantCredentialEncryptor.class)
+    @Column(length = 1024)
     private String googleDeveloperToken;
 
     @Column(length = 255)
     private String googleClientId;
 
-    @Convert(converter = AdCredentialEncryptor.class)
-    @Column(length = 700)
+    @Convert(converter = AdTenantCredentialEncryptor.class)
+    @Column(length = 1024)
     private String googleClientSecret;
 
-    @Convert(converter = AdCredentialEncryptor.class)
-    @Column(length = 700)
+    @Convert(converter = AdTenantCredentialEncryptor.class)
+    @Column(length = 1024)
     private String googleRefreshToken;
 
     // Digit-only, for MCC/manager-account setups (login-customer-id header).
@@ -120,4 +120,8 @@ public class AdAccountConnection {
 
     @UpdateTimestamp
     private LocalDateTime updatedAt;
+
+    /** Module 11 P2: the company whose organization's data key encrypts the credentials. */
+    @Override
+    public Long credentialCompanyId() { return company == null ? null : company.getId(); }
 }

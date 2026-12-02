@@ -14,6 +14,7 @@ public final class JobLocks {
     public static final String WHATSAPP_RECEIPT_RECONCILE = "whatsapp-receipt-reconcile";
     public static final String WHATSAPP_RECEIPT_CLEANUP = "whatsapp-receipt-cleanup";
     public static final String WHATSAPP_CREDENTIAL_MIGRATION = "whatsapp-credential-migration";
+    public static final String TENANT_KEY_REENCRYPT = "tenant-key-reencrypt";
 
     private JobLocks() { }
 }

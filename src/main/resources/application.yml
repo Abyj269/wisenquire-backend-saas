@@ -136,6 +136,16 @@ app:
 # whatsapp_configurations table, set up per branch from the frontend's
 # WhatsApp Setup page. Only two settings are genuinely global and stay here:
 # Module 03 P2 (Step 6.4): invitations, the daily tenant-lifecycle job and the tenant export job.
+# Module 11 P2: per-organization credential keys (flag crypto.tenant_keys, off by default). The master key wraps each
+# organization's data key; keep it with the database backups (without it, v2 values cannot be read).
+# Runbook: docs/runbooks/tenant-data-keys.md
+crypto:
+  tenant-kek: ${TENANT_DATA_KEK:}
+  # Only while replacing the master key: the old one, so the job can re-wrap the data keys.
+  tenant-kek-previous: ${TENANT_DATA_KEK_PREVIOUS:}
+  reencrypt:
+    check-ms: 600000
+    initial-delay-ms: 120000
 tenant:
   invitations:
     expiry-days: 7

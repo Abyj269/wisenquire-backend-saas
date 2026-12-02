@@ -47,7 +47,7 @@ import java.util.zip.ZipOutputStream;
 @Service
 public class TenantExports {
 
-    static final Set<String> EXCLUDED_TABLES = Set.of("refresh_tokens", "password_resets", "login_otps");
+    static final Set<String> EXCLUDED_TABLES = Set.of("refresh_tokens", "password_resets", "login_otps", "tenant_data_keys");
     static final Pattern SECRET_COLUMN = Pattern.compile("(?i).*(password|secret|token|api_?key|credential|encrypted|private_?key|_hash).*");
     static final int LINK_HOURS = 24;
 

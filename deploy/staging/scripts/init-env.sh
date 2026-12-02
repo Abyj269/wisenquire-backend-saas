@@ -24,6 +24,8 @@ PLATFORM_JWT_SECRET=$(openssl rand -base64 48)
 SUPER_ADMIN_EMAIL=platform.admin@staging.wisenquire.invalid
 SUPER_ADMIN_PASSWORD=$(rand_hex 12)
 ADS_CREDENTIALS_ENCRYPTION_KEY=$(openssl rand -base64 32)
+# Module 11 P2: master key that wraps each organization's credential data key (keep it with the DB backups).
+TENANT_DATA_KEK=$(openssl rand -base64 32)
 # Must be an exact https origin (ProductionSafetyConfiguration). The browser reaches staging
 # same-origin through nginx, so this is only used for cross-origin callers.
 ALLOWED_ORIGINS=https://staging.wisenquire.invalid

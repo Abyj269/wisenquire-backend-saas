@@ -28,6 +28,8 @@ GET /platform/tenants/{id}  # platform realm (module 21): SUPPORT/PLATFORM_ADMIN
 GET /platform/tenants/{id}/usage  # platform realm (module 21): SUPPORT/PLATFORM_ADMIN; PlatformTenantsIT
 POST /platform/tenants/{id}/status  # platform realm (module 21): PLATFORM_ADMIN only, audited; PlatformTenantsIT
 POST /platform/tenants/{id}/business-verification  # platform realm (module 21): PLATFORM_ADMIN only, audited; PlatformTenantsIT
+GET /platform/tenants/{id}/data-keys  # platform realm (module 11 P2): SUPPORT/PLATFORM_ADMIN; key versions and counts, never key material; tenant tokens get 401; TenantDataKeysIT
+POST /platform/tenants/{id}/data-keys/rotate  # platform realm (module 11 P2): PLATFORM_ADMIN only, reason required, audited; TenantDataKeysIT
 GET /platform/announcements  # platform realm (module 21): SUPPORT/PLATFORM_ADMIN; PlatformToolsIT
 POST /platform/announcements  # platform realm (module 21): PLATFORM_ADMIN only, audited; PlatformToolsIT
 PUT /platform/announcements/{id}  # platform realm (module 21): PLATFORM_ADMIN only, audited; PlatformToolsIT

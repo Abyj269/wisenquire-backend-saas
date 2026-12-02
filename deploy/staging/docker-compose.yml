@@ -74,6 +74,9 @@ services:
       SUPER_ADMIN_EMAIL: ${SUPER_ADMIN_EMAIL}
       SUPER_ADMIN_PASSWORD: ${SUPER_ADMIN_PASSWORD}
       ADS_CREDENTIALS_ENCRYPTION_KEY: ${ADS_CREDENTIALS_ENCRYPTION_KEY}
+      # Module 11 P2 (Step 7.3b): per-tenant credential keys (docs/runbooks/tenant-data-keys.md); scripts/lib.sh adds it to an older .env.
+      TENANT_DATA_KEK: ${TENANT_DATA_KEK:-}
+      TENANT_DATA_KEK_PREVIOUS: ${TENANT_DATA_KEK_PREVIOUS:-}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS}
       # Mail goes to Mailpit, which catches the login OTPs (UI on :8025).
       SMTP_HOST: mailpit
