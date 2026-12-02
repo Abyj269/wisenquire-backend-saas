@@ -10,8 +10,8 @@ of the one shared key.
 | Shared key (v1 formats, as before) | env `ADS_CREDENTIALS_ENCRYPTION_KEY` |
 | Master key (wraps every data key) | env `TENANT_DATA_KEK`, Base64 of 32 random bytes |
 | Previous master key (only while replacing it) | env `TENANT_DATA_KEK_PREVIOUS` |
-| Data keys (wrapped, never in plain) | table `tenant_data_keys` (V77), one row per org and key version |
-| Switch | flag `crypto.tenant_keys` (V78), default **OFF**, per org override |
+| Data keys (wrapped, never in plain) | table `tenant_data_keys` (V77, which also widens the Ads columns), one row per org and key version |
+| Switch | flag `crypto.tenant_keys` (V77), default **OFF**, per org override |
 | Background job | `tenant-key-reencrypt` (ShedLock), every 10 min (`crypto.reencrypt.check-ms`) |
 | Platform console | `GET /platform/tenants/{id}/data-keys`, `POST /platform/tenants/{id}/data-keys/rotate` |
 
@@ -58,7 +58,7 @@ Retired keys are kept (a restored backup still reads) and are removed only with 
 2. Wait for the job (or watch `pending` per org): it moves every v2 value back to the shared-key format.
 3. Check `SELECT COUNT(*) FROM whatsapp_configurations WHERE access_token LIKE 'v2:%'` (and the same for `app_secret`,
    `ai_provider_configs.api_key`, the four `ad_account_connections` columns) is 0.
-4. Only then deploy a release older than Step 7.3b (it cannot read v2). V77–V79 stay (additive).
+4. Only then deploy a release older than Step 7.3b (it cannot read v2). V77 stays (additive).
 
 ## Alerts and logs
 - `tenant-key-reencrypt: … could not be moved` (WARN, per value, never the value): usually a missing or wrong master key.
