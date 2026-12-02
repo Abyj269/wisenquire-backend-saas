@@ -25,7 +25,8 @@ public class PlatformTenantController {
     @GetMapping
     @PreAuthorize(SUPPORT)
     @Operation(summary = "Find tenants", description = "q matches the org name, slug, code or id, any user's email, or a WhatsApp phone_number_id "
-            + "(exact). Newest first; page (from 0) and size (1-50, default 20). Each item says what matched (matchedOn).")
+            + "(exact). Exact hits first (id, phone_number_id, exact slug or code), then newest first; page (from 0) and size (1-50, default 20). "
+            + "Each item says what matched (matchedOn).")
     public ResponseEntity<PlatformTenantService.SearchPage> search(@RequestParam(required = false) String q,
                                                                    @RequestParam(required = false) Integer page,
                                                                    @RequestParam(required = false) Integer size) {

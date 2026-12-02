@@ -277,10 +277,20 @@ public class PlatformTenantService {
             pageArgs.addAll(List.of(id, term, l, l, l));
         }
         pageArgs.addAll(args);
+        // Exact hits first (the org id, a phone_number_id, an exact slug or code), then the rest newest first: searching
+        // "12" must show org 12 at the top, not on a later page behind every name containing "12".
+        String order = "o.id DESC";
+        if (!term.isEmpty()) {
+            String exact = term.toLowerCase(Locale.ROOT);
+            long id = term.matches("\\d{1,18}") ? Long.parseLong(term) : -1;
+            order = "CASE WHEN o.id = ? THEN 0 WHEN o.id IN (SELECT c.organization_id FROM whatsapp_configurations w JOIN companies c ON c.id = w.company_id "
+                    + "WHERE w.phone_number_id = ?) THEN 1 WHEN LOWER(o.slug) = ? OR LOWER(o.code) = ? THEN 2 ELSE 3 END, o.id DESC";
+            pageArgs.addAll(List.of(id, term, exact, exact));
+        }
         pageArgs.add(s);
         pageArgs.add(p * s);
         List<TenantDto> items = jdbc.query("SELECT " + TENANT_COLUMNS + ", " + matched + " AS matched_on FROM organizations o WHERE " + where
-                + " ORDER BY o.id DESC LIMIT ? OFFSET ?", (rs, i) -> map(rs, null, rs.getString("matched_on")), pageArgs.toArray());
+                + " ORDER BY " + order + " LIMIT ? OFFSET ?", (rs, i) -> map(rs, null, rs.getString("matched_on")), pageArgs.toArray());
         return new SearchPage(items, total == null ? 0 : total, p, s);
     }
 
