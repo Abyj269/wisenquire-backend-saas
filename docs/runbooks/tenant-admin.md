@@ -59,7 +59,7 @@ SELECT id, email, created_at, expires_at, accepted_at, revoked_at FROM invitatio
   - `supportAccessEnabled` (default true; module 21, Step 6.6): platform support may open audited support sessions for the org. false: refused, and open sessions end at once. The org admin lists sessions with `GET /tenant/organizations/{id}/support-sessions` (see `platform-admin.md`).
 - Reset an org to defaults: `UPDATE organizations SET security_settings = NULL WHERE id = <org>;`
 
-## Lifecycle job `tenant-lifecycle` (daily 03:15 Dubai time)
+## Lifecycle job `tenant-lifecycle` (daily 03:15 India time, Asia/Kolkata)
 Owner choice "Standard". Writes are already blocked at request time (trial ended 402, PAST_DUE after 7 days 402, SUSPENDED/CANCELLED 423); the job sends emails and moves orgs on. Each step happens once (`organization_lifecycle_events`).
 
 | Status | When | What |

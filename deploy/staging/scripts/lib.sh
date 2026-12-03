@@ -25,3 +25,26 @@ wait_healthy() {  # wait_healthy <service> <timeout-seconds>
   done
   echo "$svc not healthy after ${limit}s" >&2; compose logs --tail 80 "$svc" >&2; return 1
 }
+
+FRONTEND_DIR="$(cd "${FRONTEND_DIR:-$STAGING_DIR/../../../wse_leads_saas_frontend}" && pwd)"
+export FRONTEND_DIR
+
+# Step 7.5 (Docker clean-up): the Angular app is built here on the host with the production configuration, then
+# packed into the small nginx image. No Node or node_modules inside Docker (that used >1 GB of Docker disk per build).
+build_frontend_image() {
+  echo "== Building the frontend (production configuration) in $FRONTEND_DIR"
+  (cd "$FRONTEND_DIR" && { [[ -d node_modules ]] || npm ci --no-audit --no-fund; } && npx ng build --configuration production >/dev/null)
+  compose build frontend
+}
+
+# Frees Docker disk without touching data: stopped containers, unused networks, dangling images (old builds of a
+# re-used tag), build cache older than 3 days and Testcontainers leftovers. Volumes (the staging DB) are kept.
+prune_docker() {
+  echo "== Docker clean-up (volumes are kept)"
+  docker container prune -f --filter "label=org.testcontainers=true" >/dev/null 2>&1 || true
+  docker container prune -f >/dev/null
+  docker network prune -f >/dev/null
+  docker image prune -f >/dev/null
+  docker builder prune -f --filter "until=72h" >/dev/null
+  docker system df
+}

@@ -71,21 +71,21 @@ public class WhatsAppTokenStatusStore {
 
     /** Stores a checked status; EXPIRED and REVOKED alert the admins (once per company day). */
     public void record(long configId, MetaErrors.TokenStatus status, Integer metaCode, LocalDateTime expiresAt) {
-        jdbc.update("UPDATE whatsapp_configurations SET token_status = ?, token_checked_at = NOW(6), token_meta_code = ?, token_expires_at = ? WHERE id = ?",
-                status.name(), metaCode, expiresAt, configId);
+        jdbc.update("UPDATE whatsapp_configurations SET token_status = ?, token_checked_at = ?, token_meta_code = ?, token_expires_at = ? WHERE id = ?",
+                status.name(), companyClock.serverNow(), metaCode, expiresAt, configId);
         if (status == MetaErrors.TokenStatus.EXPIRED || status == MetaErrors.TokenStatus.REVOKED) alertOnce(configId, status, metaCode);
     }
 
     /** After a save with new credentials: the old status no longer applies. */
     public void reset(long configId, MetaErrors.TokenStatus status) {
-        jdbc.update("UPDATE whatsapp_configurations SET token_status = ?, token_checked_at = " + (status == MetaErrors.TokenStatus.UNKNOWN ? "NULL" : "NOW(6)")
-                + ", token_meta_code = NULL, token_expires_at = NULL WHERE id = ?", status.name(), configId);
+        jdbc.update("UPDATE whatsapp_configurations SET token_status = ?, token_checked_at = ?, token_meta_code = NULL, token_expires_at = NULL WHERE id = ?",
+                status.name(), status == MetaErrors.TokenStatus.UNKNOWN ? null : companyClock.serverNow(), configId);
     }
 
     /** A successful call with the stored token: a failed or unknown status no longer applies (EXPIRING stays). */
     public void markWorking(long configId) {
-        jdbc.update("UPDATE whatsapp_configurations SET token_status = 'OK', token_checked_at = NOW(6), token_meta_code = NULL "
-                + "WHERE id = ? AND token_status IN ('EXPIRED', 'REVOKED', 'UNKNOWN')", configId);
+        jdbc.update("UPDATE whatsapp_configurations SET token_status = 'OK', token_checked_at = ?, token_meta_code = NULL "
+                + "WHERE id = ? AND token_status IN ('EXPIRED', 'REVOKED', 'UNKNOWN')", companyClock.serverNow(), configId);
     }
 
     private void alertOnce(long configId, MetaErrors.TokenStatus status, Integer metaCode) {
@@ -97,8 +97,9 @@ public class WhatsAppTokenStatusStore {
         ZoneId zone = companyClock.zone((String) r.get("timezone"));
         LocalDateTime dayStartServer = LocalDate.now(clock.withZone(zone)).atStartOfDay(zone)
                 .withZoneSameInstant(CompanyClock.SERVER_ZONE).toLocalDateTime();
-        int claimed = jdbc.update("UPDATE whatsapp_configurations SET token_alerted_at = NOW(6) WHERE id = ? AND (token_alerted_at IS NULL OR token_alerted_at < ?)",
-                configId, dayStartServer);
+        // Java's server clock on both sides (never MySQL NOW(): with the old database clock setting it is UTC, 4 h behind).
+        int claimed = jdbc.update("UPDATE whatsapp_configurations SET token_alerted_at = ? WHERE id = ? AND (token_alerted_at IS NULL OR token_alerted_at < ?)",
+                companyClock.serverNow(), configId, dayStartServer);
         if (claimed == 0) return; // already alerted today (company day)
 
         long org = ((Number) r.get("org_id")).longValue();

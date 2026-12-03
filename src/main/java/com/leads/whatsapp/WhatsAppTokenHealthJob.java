@@ -64,7 +64,7 @@ public class WhatsAppTokenHealthJob {
         this.pauseMs = pauseMs;
     }
 
-    @Scheduled(cron = "${whatsapp.token-health.cron:0 40 4 * * *}", zone = "Asia/Dubai")
+    @Scheduled(cron = "${whatsapp.token-health.cron:0 40 4 * * *}", zone = "Asia/Kolkata")
     @SchedulerLock(name = JobLocks.WHATSAPP_TOKEN_HEALTH, lockAtMostFor = "PT2H", lockAtLeastFor = "PT1M")
     public void run() {
         JobRuns.record(ScheduledJob.WHATSAPP_TOKEN_HEALTH);

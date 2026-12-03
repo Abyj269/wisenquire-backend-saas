@@ -73,11 +73,11 @@ public class ProvisioningService {
 
     public record Provisioned(long organizationId, long companyId, long branchId, long ownerUserId) { }
 
-    public static String currencyOf(String country) { return CURRENCY.getOrDefault(country, "USD"); }
+    public static String currencyOf(String country) { return CURRENCY.getOrDefault(country, "INR"); } // India-first
 
     public static String zoneFor(String country, String requested) {
         if (requested != null && CompanyTimezones.allowed(requested)) return requested;
-        return DEFAULT_ZONE.getOrDefault(country, "Asia/Dubai");
+        return DEFAULT_ZONE.getOrDefault(country, "Asia/Kolkata"); // India-first
     }
 
     public Provisioned provision(Request r) {

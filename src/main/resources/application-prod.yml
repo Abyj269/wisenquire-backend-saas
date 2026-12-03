@@ -17,12 +17,19 @@ spring:
     # doesn't chain to any CA the JVM trusts - VERIFY_IDENTITY fails the
     # handshake outright (CertPathValidatorException). REQUIRED still
     # encrypts the connection, just skips the cert-chain/hostname check.
-    url: jdbc:mysql://${DB_HOST}:${DB_PORT:3306}/${DB_NAME:wisenquire_db_new}?sslMode=REQUIRED&allowPublicKeyRetrieval=false&serverTimezone=UTC&characterEncoding=UTF-8&useUnicode=true&cachePrepStmts=true&prepStmtCacheSize=250&prepStmtCacheSqlLimit=2048
+    url: jdbc:mysql://${DB_HOST}:${DB_PORT:3306}/${DB_NAME:wisenquire_db_new}?sslMode=REQUIRED&allowPublicKeyRetrieval=false&characterEncoding=UTF-8&useUnicode=true&cachePrepStmts=true&prepStmtCacheSize=250&prepStmtCacheSqlLimit=2048
     driver-class-name: com.mysql.cj.jdbc.Driver
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
     hikari:
       pool-name: LeadsHikariPool
+      # Database clock (R20). The JVM runs on the server wall-clock (Asia/Dubai). With the defaults below (UTC/false, the
+      # old behaviour) MySQL NOW() and java.sql.Timestamp parameters are UTC while LocalDateTime values are Dubai time,
+      # so mixed comparisons are 4 h off. The container image sets +04:00/true: the driver and the MySQL session then use
+      # the server clock, and NOW(), Timestamp and LocalDateTime agree. Runbook: docs/runbooks/database-clock.md
+      data-source-properties:
+        connectionTimeZone: ${DB_CONNECTION_TIME_ZONE:UTC}
+        forceConnectionTimeZoneToSession: ${DB_FORCE_SESSION_TIME_ZONE:false}
       maximum-pool-size: 30
       minimum-idle: 10
       connection-timeout: 30000

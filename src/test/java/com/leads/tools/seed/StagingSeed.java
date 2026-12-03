@@ -126,7 +126,7 @@ public final class StagingSeed {
 
     private static Map<String, Object> springProperties(Map<String, String> env) {
         String url = "jdbc:mysql://" + env.getOrDefault("DB_HOST", "127.0.0.1") + ":" + env.getOrDefault("DB_PORT", "3307") + "/" + env.get("DB_NAME")
-                + "?sslMode=REQUIRED&serverTimezone=UTC&characterEncoding=UTF-8&useUnicode=true&rewriteBatchedStatements=true";
+                + "?sslMode=REQUIRED&characterEncoding=UTF-8&useUnicode=true&rewriteBatchedStatements=true";
         Map<String, Object> p = new LinkedHashMap<>();
         p.put("spring.profiles.active", "staging-seed");
         p.put("spring.main.banner-mode", "off");
@@ -138,6 +138,9 @@ public final class StagingSeed {
         p.put("spring.datasource.username", env.getOrDefault("DB_USERNAME", "wisenquire"));
         p.put("spring.datasource.password", env.get("DB_PASSWORD"));
         p.put("spring.datasource.driver-class-name", "com.mysql.cj.jdbc.Driver");
+        // Same database clock as the staging/CI containers (Dockerfile): the session and the driver use the server clock.
+        p.put("spring.datasource.hikari.data-source-properties.connectionTimeZone", env.getOrDefault("DB_CONNECTION_TIME_ZONE", "+04:00"));
+        p.put("spring.datasource.hikari.data-source-properties.forceConnectionTimeZoneToSession", env.getOrDefault("DB_FORCE_SESSION_TIME_ZONE", "true"));
         p.put("spring.flyway.enabled", "false");
         p.put("spring.jpa.hibernate.ddl-auto", "validate");
         p.put("app.security.jwt.secret", hex(48)); // unused by the seed, but the context needs one

@@ -32,10 +32,9 @@ restore() {
 trap restore EXIT
 
 if [[ "${E2E_SKIP_BUILD:-}" != "1" ]]; then
-  # The Angular build needs ~1.5 GB: with Docker Desktop's default 2 GB the API gets OOM-killed if it keeps running.
-  echo "== Rebuilding the frontend image from $FRONTEND (API stopped meanwhile)"
-  compose stop frontend api
-  compose build frontend
+  # The Angular build runs on this computer (not inside Docker), then the small nginx image is rebuilt.
+  echo "== Rebuilding the frontend image from $FRONTEND"
+  build_frontend_image
 fi
 
 echo "== Flag platform.realm ON; platform user $PLATFORM_EMAIL (SUPPORT)"

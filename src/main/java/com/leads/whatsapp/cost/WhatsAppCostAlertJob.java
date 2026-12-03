@@ -60,7 +60,7 @@ public class WhatsAppCostAlertJob {
         this.publicUrl = publicUrl;
     }
 
-    @Scheduled(cron = "${whatsapp.cost-alerts.cron:0 15 * * * *}", zone = "Asia/Dubai")
+    @Scheduled(cron = "${whatsapp.cost-alerts.cron:0 15 * * * *}", zone = "Asia/Kolkata")
     @SchedulerLock(name = JobLocks.WHATSAPP_COST_ALERTS, lockAtMostFor = "PT30M", lockAtLeastFor = "PT1M")
     public void run() {
         JobRuns.record(ScheduledJob.WHATSAPP_COST_ALERTS);

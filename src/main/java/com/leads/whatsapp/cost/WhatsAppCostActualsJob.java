@@ -79,7 +79,7 @@ public class WhatsAppCostActualsJob {
         this.pauseMs = pauseMs;
     }
 
-    @Scheduled(cron = "${whatsapp.cost-actuals.cron:0 10 5 * * *}", zone = "Asia/Dubai")
+    @Scheduled(cron = "${whatsapp.cost-actuals.cron:0 10 5 * * *}", zone = "Asia/Kolkata")
     @SchedulerLock(name = JobLocks.WHATSAPP_COST_ACTUALS, lockAtMostFor = "PT2H", lockAtLeastFor = "PT1M")
     public void run() {
         JobRuns.record(ScheduledJob.WHATSAPP_COST_ACTUALS);

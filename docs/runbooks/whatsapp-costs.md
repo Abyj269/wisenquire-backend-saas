@@ -14,7 +14,7 @@ Every view carries the label **"Estimate — Meta's invoice is authoritative."**
 | Rate card | `wa_rate_card` (V107), platform console > **WhatsApp rates** (`/platform/wa-rate-card`) |
 | Settings | `whatsapp_cost_settings` (V107): alert amount and optional monthly send limit per company |
 | Views | `GET /whatsapp/costs`, `GET /whatsapp/costs/organization`, `GET/PUT /whatsapp/cost-settings`; page `/whatsapp-costs` |
-| Jobs | `whatsapp-cost-actuals` (05:10 Asia/Dubai), `whatsapp-cost-alerts` (hourly at :15), both ShedLock |
+| Jobs | `whatsapp-cost-actuals` (05:10 India time, Asia/Kolkata), `whatsapp-cost-alerts` (hourly at :15), both ShedLock |
 | Alert email | outbox template `WHATSAPP_COST_ALERT`, same recipients as the token alert, at most once per company month |
 
 ## How the estimate works

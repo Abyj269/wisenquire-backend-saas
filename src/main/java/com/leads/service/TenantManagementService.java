@@ -113,9 +113,9 @@ public class TenantManagementService {
                 .name(dto.getName())
                 .code(dto.getCode().toUpperCase())
                 .taxNumber(dto.getTaxNumber())
-                .currency(dto.getCurrency() != null ? dto.getCurrency() : "USD")
+                .currency(dto.getCurrency() != null ? dto.getCurrency() : "INR")
                 .logoUrl(validLogo(dto.getLogoUrl()))
-                .timezone(dto.getTimezone() != null ? dto.getTimezone() : "Asia/Dubai")
+                .timezone(dto.getTimezone() != null ? dto.getTimezone() : "Asia/Kolkata")
                 .isActive(dto.getIsActive() != null ? dto.getIsActive() : true)
                 .build();
         Company saved = companyRepo.save(company);

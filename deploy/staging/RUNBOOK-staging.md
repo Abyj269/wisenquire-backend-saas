@@ -6,10 +6,10 @@ Plan Phase 0, Step 3.3; `docs/saas-modules/01-foundation.md` Part A item 4. Q5 (
 
 | Service | Image | Role | Host port |
 |---|---|---|---|
-| `mysql` | `mysql:8.0` | Database, prod server settings (`lower_case_table_names=1`, utf8mb4, UTC) | 3307 (seed tool, inspection) |
-| `migrate` | `wisenquire-backend:staging` | Flyway pre-deploy step (`MigrateMain`), then exits | — |
-| `api` | `wisenquire-backend:staging` | The SaaS JAR, **prod profile unchanged** | 19090 (management: health, Prometheus) |
-| `frontend` | `wisenquire-frontend:staging` | nginx: Angular `staging` build + same-origin proxy of `/api/v1` (REST, SockJS) to `api` | **8180** (the app) |
+| `mysql` | `mysql:8.0` | Database, prod server settings (`lower_case_table_names=1`, utf8mb4, UTC; the app's sessions run on +04:00, see `docs/runbooks/database-clock.md`) | 3307 (seed tool, inspection) |
+| `migrate` | `local/wisenquire-backend:staging` | Flyway pre-deploy step (`migrate` = `MigrateMain`), then exits | — |
+| `api` | `local/wisenquire-backend:staging` | The SaaS JAR (layered image), **prod profile unchanged**, memory capped at 1280 MB | 19090 (management: health, Prometheus) |
+| `frontend` | `local/wisenquire-frontend:staging` | nginx: the Angular **production** build (made on this computer) + same-origin proxy of `/api/v1` (REST, SockJS) to `api` | **8180** (the app) |
 | `object-storage` | `chrislusf/seaweedfs:3.80` | S3-compatible storage, bucket from `.env` (`S3_BUCKET`). Not used by code yet | 8333 |
 | `object-storage-init` | `amazon/aws-cli` | Creates the bucket, then exits | — |
 | `meta-mock` | `wiremock/wiremock:3.9.1` | Meta Graph API mock; every seeded WhatsApp config talks to it | 8089 (`/__admin/requests`) |
@@ -22,7 +22,10 @@ Ports are overridable in `.env` (`STAGING_HTTP_PORT`, `STAGING_DB_PORT`, `STAGIN
 **MinIO** was planned for object storage, but MinIO no longer publishes container images (`minio/minio` and `minio/mc` are gone from Docker Hub and Quay), so staging uses SeaweedFS. Only S3 compatibility matters; the bucket is created with the standard AWS CLI.
 
 ## Prerequisites
-- Docker Desktop running, with about 4 GB of memory for the stack.
+- Docker Desktop running, with about 4 GB of memory for the stack (Settings > Resources > Memory) and a disk limit
+  (Settings > Resources > Advanced > disk usage limit, e.g. 40 GB) on a drive with that much free space. See "Docker disk".
+- Node.js and the frontend's `node_modules` (`npm ci` once in the frontend repo): `up.sh` builds the Angular app here,
+  not inside Docker.
 - Git Bash (the scripts are bash), Python 3 on PATH (`login.sh`).
 - Maven at `D:\maven\apache-maven-3.9.16` (or set `MVN=/path/to/mvn`), JDK 17.
 - The frontend repo checked out next to the backend (`../wse_leads_saas_frontend`), or set `FRONTEND_DIR` in `.env`.
@@ -32,9 +35,12 @@ Ports are overridable in `.env` (`STAGING_HTTP_PORT`, `STAGING_DB_PORT`, `STAGIN
 ```bash
 bash scripts/init-env.sh     # once: random staging-only secrets in .env (git-ignored)
 bash scripts/up.sh           # builds the JAR + both images, migrates, starts, waits for health
-bash scripts/seed.sh         # 20 synthetic tenants (about 1-2 minutes)
+bash scripts/seed.sh         # 20 synthetic tenants (about 1-2 minutes); --ci = 8 small tenants, less disk
 ```
-`up.sh --no-build` restarts with the existing images.
+- `up.sh --no-build` restarts with the existing images.
+- `IMAGE_REGISTRY=ghcr.io/<owner> IMAGE_TAG=sha-<commit> bash scripts/up.sh --pull` uses the images CI published
+  for that commit instead of building (nothing is built on this computer). Once: `docker login ghcr.io` with your
+  GitHub user and a token that has `read:packages`.
 
 ## Deploy a new version
 ```bash
@@ -86,6 +92,26 @@ bash scripts/down.sh --wipe          # stop and delete all volumes (DB, object s
 | `migrate` fails | `docker compose logs migrate`; a migration error blocks the API on purpose |
 | No OTP email | `docker compose logs api` for SMTP errors; Mailpit must be running |
 | Seed refuses: `organizations is not empty` | Seed only a fresh DB: `scripts/reset.sh` |
+
+## Docker disk (Step 7.5 clean-up)
+Docker Desktop keeps everything in one disk file, `C:\Users\<you>\AppData\Local\Docker\vm-data\DockerDesktop.raw`.
+It grows up to the disk limit set in Docker Desktop and frees space on Windows only when files inside are deleted.
+On 2026-12-02 it filled drive C: (limit about 147 GB = the whole drive) and staging stopped. What keeps it small now:
+
+| What | Where |
+|---|---|
+| Build cache kept to 5 GB | Docker Desktop > Settings > Docker Engine (`builder.gc.defaultKeepStorage`) |
+| Container logs capped (3 x 10 MB each) | the same Docker Engine settings (`log-opts`) and `docker-compose.yml` (`x-logging`) |
+| No Angular build inside Docker (that was >1 GB of `node_modules` layers per build) | `scripts/lib.sh` `build_frontend_image`, frontend `Dockerfile` |
+| Layered backend image: a release adds a few MB, not the whole 95 MB JAR | backend `Dockerfile` |
+| Old builds and old cache removed after every build and on `down.sh` | `scripts/lib.sh` `prune_docker` (never a volume) |
+| Memory caps per container | `docker-compose.yml` `mem_limit` |
+
+**You (once):** Docker Desktop > Settings > Resources > Advanced: set the **disk usage limit** to about 40 GB, and if C:
+stays tight, move the **disk image location** to a drive with more free space. Apply & restart.
+
+Clean-up by hand: `bash scripts/clean-docker.sh` (safe: keeps the staging data), `bash scripts/clean-docker.sh --deep`
+(also every image not in use and all build cache; the next build is slower). `docker system df` shows what is used.
 
 ## Moving to a cloud (when Q5 is decided)
 Each service maps to a managed one; the app needs no code change, only environment variables:

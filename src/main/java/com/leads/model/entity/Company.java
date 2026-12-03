@@ -39,7 +39,7 @@ public class Company {
 
     @Builder.Default
     @Column(length = 10)
-    private String currency = "USD";
+    private String currency = "INR"; // India-first default (owner 2026-12-03)
 
     // LONGTEXT rather than a short varchar (or plain TEXT, whose 64KB cap a
     // base64-encoded image easily exceeds) since an uploaded logo is stored
@@ -50,10 +50,11 @@ public class Company {
     // Display-only: every LocalDateTime column still stores the server's own
     // wall-clock (Asia/Dubai) — this is what created/updated timestamps are
     // converted to when shown, and what "now" means for this company's
-    // branch business hours/holidays.
+    // branch business hours/holidays. New companies default to India
+    // (owner decision 2026-12-03); the storage clock does not change.
     @Builder.Default
     @Column(nullable = false, length = 64)
-    private String timezone = "Asia/Dubai";
+    private String timezone = "Asia/Kolkata";
 
     @Builder.Default
     @Column(nullable = false)

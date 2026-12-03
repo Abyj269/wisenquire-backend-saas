@@ -2,6 +2,9 @@
 # - build-test: unit tests + the live WAR (wiseNquire_saas_live) + the saas-jar.
 # - container:  builds the image, checks the timezone (R20), runs the Flyway
 #               pre-deploy step against MySQL 8, starts the app and probes it.
+# - image:      on main and v* tags only: publishes the image that passed "container" to GitHub Container Registry
+#               (ghcr.io/<owner>/wisenquire-backend:sha-<commit>, :main or :<tag>), with a vulnerability report (Trivy,
+#               report-only for now) and an SBOM. Staging and production pull these images; nothing is rebuilt.
 # - secret-scan: gitleaks, report-only in Phase 0 (known committed dev defaults
 #               are tracked in the plan; flip to blocking once they are rotated).
 # - integration: Testcontainers MySQL 8 integration tests, the isolation matrix and the
@@ -12,6 +15,7 @@ name: backend-ci
 on:
   push:
     branches: [main, "saas/**"]
+    tags: ["v*"]
   pull_request:
 
 permissions:
@@ -27,8 +31,9 @@ jobs:
           distribution: temurin
           java-version: "17"
           cache: maven
-      - name: Unit tests + live WAR (default profile, unchanged)
-        run: mvn -B clean package -Dapp.war.name=wiseNquire_saas_live -Dmaven.compiler.release=17
+      # The unit tests run in the "integration" job (mvn verify runs them too): not twice.
+      - name: Live WAR (default profile, unchanged)
+        run: mvn -B clean package -DskipTests -Dapp.war.name=wiseNquire_saas_live -Dmaven.compiler.release=17
       - name: Check the WAR keeps Tomcat as provided
         run: |
           unzip -Z1 target/wiseNquire_saas_live.war | grep -q '^WEB-INF/lib-provided/tomcat-embed-core'
@@ -131,13 +136,10 @@ jobs:
             echo "SEED_USER_PASSWORD=Ci-$(openssl rand -hex 8)"
           } > ci.env
       - name: Flyway pre-deploy step (MigrateMain)
-        # --entrypoint is required: the image's ENTRYPOINT is "java -jar /app/app.jar", and
-        # arguments after the image name are only appended to it (that started the app, with
-        # Flyway off, against the empty DB -> "missing table [ad_account_connections]").
+        # --entrypoint is required: arguments after the image name are only appended to the app's entrypoint (that
+        # started the app, with Flyway off, against the empty DB -> "missing table [ad_account_connections]").
         run: |
-          docker run --rm --network host --env-file ci.env --entrypoint java wisenquire-backend:ci \
-            -cp /app/app.jar -Dloader.main=com.leads.tools.MigrateMain \
-            org.springframework.boot.loader.launch.PropertiesLauncher | tee migrate.log
+          docker run --rm --network host --env-file ci.env --entrypoint migrate wisenquire-backend:ci | tee migrate.log
           grep -E '^Flyway: [0-9]+ migration\(s\) applied; schema now at version [0-9]+' migrate.log
       - name: Seed synthetic tenants, tiny scale (seed/schema drift check, Step 3.3)
         run: |
@@ -184,6 +186,50 @@ jobs:
       - name: App logs (on failure)
         if: failure()
         run: docker logs api | tail -200 || true
+
+  image:
+    needs: [integration, container]
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: saas-jar
+          path: target
+      - name: Image name and tags
+        run: |
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/wisenquire-backend"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+          echo "SHA_TAG=sha-${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+          # main -> :main; a tag v1.2.3 -> :v1.2.3. Never :latest (a deployment always names an exact tag).
+          echo "REF_TAG=${GITHUB_REF_NAME//\//-}" >> "$GITHUB_ENV"
+      - name: Build (the same JAR the integration and container jobs tested)
+        run: |
+          docker build --label org.opencontainers.image.source="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label org.opencontainers.image.revision="$GITHUB_SHA" -t "$IMAGE:$SHA_TAG" -t "$IMAGE:$REF_TAG" .
+      - name: Vulnerability report (report-only for now)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ env.IMAGE }}:${{ env.SHA_TAG }}
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "0"
+          format: table
+      - name: SBOM
+        uses: anchore/sbom-action@v0
+        with:
+          image: ${{ env.IMAGE }}:${{ env.SHA_TAG }}
+          artifact-name: sbom-backend.spdx.json
+      - name: Push to GitHub Container Registry
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker push "$IMAGE:$SHA_TAG"
+          docker push "$IMAGE:$REF_TAG"
+          echo "Published $IMAGE:$SHA_TAG and :$REF_TAG" >> "$GITHUB_STEP_SUMMARY"
 
   secret-scan:
     runs-on: ubuntu-latest

@@ -171,13 +171,13 @@ whatsapp:
   # Module 11 P3: the Callback URL tenants paste into their Meta app. Empty = APP_PUBLIC_URL + /api/v1/whatsapp/webhook.
   webhook:
     callback-url: ${WHATSAPP_WEBHOOK_CALLBACK_URL:}
-  # Module 11 P3 (flag wa.token_health): daily check of every active number's token (Asia/Dubai time), one number
+  # Module 11 P3 (flag wa.token_health): daily check of every active number's token (India time, Asia/Kolkata), one number
   # at a time with a pause between them. Runbook: docs/runbooks/whatsapp-byo.md
   token-health:
     cron: "0 40 4 * * *"
     pause-ms: 500
   # Module 23 P3 (flag wa.cost_actuals_sync): daily read of Meta's actual costs per WhatsApp account with the tenant's
-  # own token, the last lookback-days in half-hour buckets (DAILY = UTC days). Runbook: docs/runbooks/whatsapp-costs.md
+  # own token at 05:10 India time, the last lookback-days in half-hour buckets (DAILY = UTC days). Runbook: docs/runbooks/whatsapp-costs.md
   cost-actuals:
     cron: "0 10 5 * * *"
     lookback-days: 3

@@ -356,7 +356,7 @@ public class TenantFixture {
         return inTx(() -> {
             int n = seq.incrementAndGet();
             Company c = Company.builder().organization(em.getReference(Organization.class, orgId.get(s.org())))
-                    .name("IT Fresh Company " + n).code("IT-FC-" + n).build();
+                    .name("IT Fresh Company " + n).code("IT-FC-" + n).timezone("Asia/Dubai").currency("USD").build();
             return persist(c).getId();
         });
     }
@@ -627,7 +627,7 @@ public class TenantFixture {
 
             for (int c = 1; c <= (stateOrg ? 1 : 2); c++) {
                 String code = o + "" + c;
-                Company company = persist(Company.builder().organization(org).name("IT Company " + code).code("IT-" + code).build());
+                Company company = persist(Company.builder().organization(org).name("IT Company " + code).code("IT-" + code).timezone("Asia/Dubai").currency("USD").build());
                 companyId.put(code, company.getId());
                 statusId.put(code, persist(LeadStatus.builder().company(company).statusName("New").statusCode("NEW")
                         .stageType(StageType.OPEN).isDefault(true).build()).getId());

@@ -294,11 +294,23 @@
                     <failOnMissingWebXml>false</failOnMissingWebXml>
                 </configuration>
             </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <!-- R20: unit tests run on the server clock, like the container (not the developer's or CI's zone). -->
+                    <argLine>-Duser.timezone=Asia/Dubai</argLine>
+                </configuration>
+            </plugin>
             <!-- *IT classes (Testcontainers, needs Docker) run in `mvn verify` only;
                  `mvn test` / `mvn package` stay unit-only and Docker-free. -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-failsafe-plugin</artifactId>
+                <configuration>
+                    <!-- R20: the tests run on the server clock, like the container (not the developer's or CI's zone). -->
+                    <argLine>-Duser.timezone=Asia/Dubai</argLine>
+                </configuration>
                 <executions>
                     <execution>
                         <goals>

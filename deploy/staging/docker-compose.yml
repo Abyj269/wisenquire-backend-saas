@@ -9,6 +9,15 @@
 # Every published port is bound to 127.0.0.1 only. Nothing here is a real credential.
 name: wisenquire-staging
 
+# Container logs are capped (3 x 10 MB per container); without this they grow until Docker's disk is full.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+# Images: built locally by scripts/up.sh (default), or pulled from the registry CI publishes to:
+#   IMAGE_REGISTRY=ghcr.io/<owner> IMAGE_TAG=sha-<commit> scripts/up.sh --pull
 x-backend-env: &backend-env
   DB_HOST: mysql
   DB_PORT: "3306"
@@ -19,6 +28,9 @@ x-backend-env: &backend-env
 services:
   mysql:
     image: mysql:8.0
+    restart: unless-stopped
+    logging: *logging
+    mem_limit: 768m
     # Same server settings as production (docs/DATABASE_ARCHITECTURE.md).
     command:
       - --lower-case-table-names=1
@@ -43,12 +55,13 @@ services:
 
   # Flyway as a pre-deploy step (same as CI and production): the app itself starts with Flyway off.
   migrate:
-    image: wisenquire-backend:staging
+    image: ${IMAGE_REGISTRY:-local}/wisenquire-backend:${IMAGE_TAG:-staging}
+    logging: *logging
+    mem_limit: 512m
     build:
       context: ../..
       dockerfile: Dockerfile
-    entrypoint: ["java", "-cp", "/app/app.jar", "-Dloader.main=com.leads.tools.MigrateMain",
-                 "org.springframework.boot.loader.launch.PropertiesLauncher"]
+    entrypoint: ["migrate"]
     environment:
       <<: *backend-env
     depends_on:
@@ -57,7 +70,12 @@ services:
     restart: "no"
 
   api:
-    image: wisenquire-backend:staging
+    image: ${IMAGE_REGISTRY:-local}/wisenquire-backend:${IMAGE_TAG:-staging}
+    restart: unless-stopped
+    logging: *logging
+    # The JVM takes 75% of this for its heap (Dockerfile MaxRAMPercentage); without a limit it took 75% of all of
+    # Docker's memory and starved MySQL and the other containers.
+    mem_limit: 1280m
     environment:
       <<: *backend-env
       # The prod profile runs unchanged (Dockerfile); ProductionSafetyConfiguration checks these.
@@ -120,11 +138,13 @@ services:
       - "127.0.0.1:${STAGING_MGMT_PORT:-19090}:9090"
 
   frontend:
-    image: wisenquire-frontend:staging
+    image: ${IMAGE_REGISTRY:-local}/wisenquire-frontend:${IMAGE_TAG:-staging}
+    # Packs the production dist/ built on the host (scripts/lib.sh build_frontend_image): no Angular build inside Docker.
     build:
       context: ${FRONTEND_DIR:-../../../wse_leads_saas_frontend}
-      args:
-        NG_CONFIGURATION: staging
+    restart: unless-stopped
+    logging: *logging
+    mem_limit: 128m
     environment:
       API_UPSTREAM: api:8081
       # Written into /assets/runtime-config.json at start-up (Step 3.4). Empty = Maps picker off.
@@ -145,6 +165,9 @@ services:
   # that moves files to object storage. Cloud equivalent: S3 / GCS / Azure Blob.
   object-storage:
     image: chrislusf/seaweedfs:3.80
+    restart: unless-stopped
+    logging: *logging
+    mem_limit: 256m
     environment:
       S3_ACCESS_KEY: ${S3_ACCESS_KEY}
       S3_SECRET_KEY: ${S3_SECRET_KEY}
@@ -162,6 +185,7 @@ services:
   # Creates the bucket with a standard S3 client (proves S3 compatibility), then exits.
   object-storage-init:
     image: amazon/aws-cli:2.22.0
+    logging: *logging
     depends_on:
       object-storage:
         condition: service_started
@@ -182,6 +206,9 @@ services:
   # http://127.0.0.1:${STAGING_META_MOCK_PORT:-8089}/__admin/requests
   meta-mock:
     image: wiremock/wiremock:3.9.1
+    restart: unless-stopped
+    logging: *logging
+    mem_limit: 256m
     command: ["--port", "8080", "--disable-banner"]
     volumes:
       - ./meta-mock:/home/wiremock:ro
@@ -191,6 +218,9 @@ services:
   # Catches every outgoing email (login OTPs). UI: http://127.0.0.1:${STAGING_MAIL_UI_PORT:-8025}
   mailpit:
     image: axllent/mailpit:v1.21
+    restart: unless-stopped
+    logging: *logging
+    mem_limit: 128m
     environment:
       MP_SMTP_AUTH_ACCEPT_ANY: "1"
       MP_SMTP_AUTH_ALLOW_INSECURE: "1"

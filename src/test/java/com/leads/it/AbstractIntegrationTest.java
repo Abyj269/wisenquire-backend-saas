@@ -48,7 +48,7 @@ public abstract class AbstractIntegrationTest {
 
     @DynamicPropertySource
     static void datasource(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", () -> MYSQL.getJdbcUrl() + "?serverTimezone=UTC&characterEncoding=UTF-8&useUnicode=true");
+        registry.add("spring.datasource.url", () -> MYSQL.getJdbcUrl() + "?characterEncoding=UTF-8&useUnicode=true");
         registry.add("spring.datasource.username", MYSQL::getUsername);
         registry.add("spring.datasource.password", MYSQL::getPassword);
         registry.add("spring.datasource.driver-class-name", () -> "com.mysql.cj.jdbc.Driver");

@@ -2,6 +2,14 @@
 # The datasource URL/user/password come from the Testcontainers MySQL 8 container
 # (@DynamicPropertySource), never from here. Nothing in this file is a real credential.
 spring:
+  # Same database clock as the container image (Dockerfile: DB_CONNECTION_TIME_ZONE / DB_FORCE_SESSION_TIME_ZONE):
+  # MySQL NOW(), java.sql.Timestamp and LocalDateTime all use the server clock (+04:00). The test JVM runs on
+  # Asia/Dubai too (pom.xml surefire/failsafe argLine), so tests see what production sees.
+  datasource:
+    hikari:
+      data-source-properties:
+        connectionTimeZone: "+04:00"
+        forceConnectionTimeZoneToSession: true
   jpa:
     hibernate:
       # Same as prod: Flyway owns the schema, Hibernate only validates it.

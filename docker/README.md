@@ -9,6 +9,13 @@ From `wse_leads_saas_backend/`:
 mvn -B clean package -Psaas-jar -Dmaven.compiler.release=17     # -> target/wisenquire-saas.jar
 docker build -t wisenquire-backend:<tag> .
 ```
+The image is **layered** (Spring Boot `jarmode=tools extract --layers`): dependencies, loader, snapshots and the
+application are separate image layers, so a new release adds only the changed application layer (a few MB).
+
+**Published images (Step 7.5):** CI publishes every commit on `main` and every `v*` tag that passed the tests:
+`ghcr.io/<owner>/wisenquire-backend:sha-<commit>` plus `:main` or `:v1.2.3` (never `:latest`), with a vulnerability
+report and an SBOM (`.github/workflows/backend-ci.yml`, job `image`). Deploy by pulling an exact tag; never rebuild
+for an environment.
 The default build (`mvn -B clean package -Dapp.war.name=wiseNquire_saas_live -Dmaven.compiler.release=17`) still produces the Tomcat WAR, unchanged.
 
 ## 2. Environment
@@ -23,6 +30,10 @@ The image starts with `SPRING_PROFILES_ACTIVE=prod`. `ProductionSafetyConfigurat
 | `SMTP_USERNAME`, `SMTP_PASSWORD` | Real SMTP credentials |
 | `ALLOWED_ORIGINS` | Comma-separated FE origins |
 
+Set by the image (change only with a reason):
+- `DB_CONNECTION_TIME_ZONE=+04:00`, `DB_FORCE_SESSION_TIME_ZONE=true`: the MySQL session and the driver use the
+  server clock, so `NOW()`, `Timestamp` and `LocalDateTime` agree (`docs/runbooks/database-clock.md`).
+
 Optional:
 - `HIBERNATE_STATISTICS=true`: staging/baseline only.
 - `WHATSAPP_VERIFY_TOKEN`.
@@ -30,11 +41,9 @@ Optional:
 ## 3. Migrate first (pre-deploy step)
 App containers run with `SPRING_FLYWAY_ENABLED=false`. Run Flyway once per release **before** starting or rolling the app containers:
 ```
-docker run --rm --env-file prod.env --entrypoint java wisenquire-backend:<tag> \
-  -cp /app/app.jar -Dloader.main=com.leads.tools.MigrateMain \
-  org.springframework.boot.loader.launch.PropertiesLauncher
+docker run --rm --env-file prod.env --entrypoint migrate wisenquire-backend:<tag>
 ```
-- `--entrypoint java` is required. Without it, the arguments are appended to the image's `java -jar /app/app.jar`, which starts the **app** with Flyway off instead of migrating. The app then fails with `Schema-validation: missing table …`.
+- `--entrypoint migrate` is required (`/usr/local/bin/migrate`, `docker/migrate.sh`). Without it, arguments are appended to the app's entrypoint, which starts the **app** with Flyway off instead of migrating. The app then fails with `Schema-validation: missing table …`.
 - It exits 0 on success and prints the schema version.
 - It uses only the DB variables. `DB_URL` overrides the built URL.
 
@@ -44,6 +53,8 @@ docker run -d --name wisenquire-api --env-file prod.env -p 8081:8081 wisenquire-
 ```
 - Publish **only 8081**. The API base is `http://<host>:8081/api/v1`.
 - Port **9090** (management: health and Prometheus) must stay on the internal network.
+- The image has a Docker `HEALTHCHECK` (liveness on 9090) for plain `docker run`; orchestrators use their own probes.
+- Give the container a memory limit (e.g. `--memory 1280m`): the heap is 75% of it (`MaxRAMPercentage=75`).
 
 ## 5. Probes and metrics
 | Purpose | URL |

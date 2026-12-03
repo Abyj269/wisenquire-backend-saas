@@ -1,3 +1,4 @@
-# Only the pre-built JAR goes into the image (see Dockerfile).
+# Only the pre-built JAR and the migrate wrapper go into the image (see Dockerfile).
 *
 !target/wisenquire-saas.jar
+!docker/migrate.sh

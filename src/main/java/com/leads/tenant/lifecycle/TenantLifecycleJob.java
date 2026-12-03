@@ -79,7 +79,7 @@ public class TenantLifecycleJob {
         this.publicUrl = publicUrl.replaceAll("/+$", "");
     }
 
-    @Scheduled(cron = "${tenant.lifecycle.cron:0 15 3 * * *}", zone = "Asia/Dubai")
+    @Scheduled(cron = "${tenant.lifecycle.cron:0 15 3 * * *}", zone = "Asia/Kolkata")
     @SchedulerLock(name = JobLocks.TENANT_LIFECYCLE, lockAtMostFor = "PT2H", lockAtLeastFor = "PT1M")
     public void run() {
         JobRuns.record(ScheduledJob.TENANT_LIFECYCLE);

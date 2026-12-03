@@ -43,7 +43,7 @@ class TwoInstancesShedLockIT extends AbstractIntegrationTest {
                 .web(WebApplicationType.SERVLET)
                 .run("--spring.profiles.active=it",
                         "--server.port=0", "--server.address=127.0.0.1", "--management.server.port=-1",
-                        "--spring.datasource.url=" + MYSQL.getJdbcUrl() + "?serverTimezone=UTC&characterEncoding=UTF-8&useUnicode=true",
+                        "--spring.datasource.url=" + MYSQL.getJdbcUrl() + "?characterEncoding=UTF-8&useUnicode=true",
                         "--spring.datasource.username=" + MYSQL.getUsername(),
                         "--spring.datasource.password=" + MYSQL.getPassword(),
                         "--spring.datasource.driver-class-name=com.mysql.cj.jdbc.Driver");

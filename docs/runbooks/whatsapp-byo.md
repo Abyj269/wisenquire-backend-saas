@@ -8,7 +8,7 @@ Meta app. This step adds a guided setup screen, safer save rules and a daily tok
 | Guided setup switch | flag `wa.byo_setup` (V78), default **OFF**, per org |
 | Token health switch | flag `wa.token_health` (V78), default **OFF**, per org |
 | Token status | `whatsapp_configurations.token_status` (`OK`, `EXPIRING`, `EXPIRED`, `REVOKED`, `UNKNOWN`), `token_checked_at`, `token_expires_at`, `token_meta_code`, `token_alerted_at` |
-| Daily job | `whatsapp-token-health` (ShedLock), `whatsapp.token-health.cron` = 04:40 Asia/Dubai, `pause-ms` 500 between numbers |
+| Daily job | `whatsapp-token-health` (ShedLock), `whatsapp.token-health.cron` = 04:40 India time (Asia/Kolkata), `pause-ms` 500 between numbers |
 | Alert email | outbox template `WHATSAPP_TOKEN_PROBLEM`, to the org owner and active org/company-level users with `COMPANY_BRANCH_SETTINGS` edit rights (max 20), at most once per number per company day |
 | Setup info | `GET /whatsapp/configs/{id}/setup` |
 | Callback URL | `WHATSAPP_WEBHOOK_CALLBACK_URL`; empty = `APP_PUBLIC_URL` + `/api/v1/whatsapp/webhook` |
