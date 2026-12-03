@@ -174,3 +174,10 @@ its billing profile (India, state 29), issues an invoice from the placeholder en
 PAST_DUE, checks the tenant sees the invoice, its PDF and the plans page, records the bank transfer, and expects the
 invoice PAID and the tenant ACTIVE. Flags and status are restored at the end; the issued invoice stays (numbers are never
 reused). Details: `docs/runbooks/billing.md`.
+
+## Branding e2e (Step 8.2)
+`bash scripts/e2e-branding.sh` (after `up.sh` + `seed.sh`; `E2E_SKIP_BUILD=1` reuses the frontend image) gives t01 and t02
+their own display name, colours and login message, turns `branding.runtime` on for both, checks the public branding
+endpoint (and that an unknown slug gets the default), then runs Playwright `e2e/branding.spec.ts`: each tenant's
+`/t/{slug}/login`, sign-in as t01, logout, sign-in as t02 in the same tab, no t01 data left, and every API call carrying
+the right `X-Tenant-Slug`. Branding and flag overrides are removed at the end. Details: `docs/runbooks/branding.md`.

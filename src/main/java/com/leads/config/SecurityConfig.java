@@ -120,6 +120,8 @@ public class SecurityConfig {
                                 "/public/exports/*/download", "/api/v1/public/exports/*/download",
                                 // Module 03 P4 (Step 8.1): stored logos for <img> tags (no JWT; printed on quotations anyway).
                                 "/public/logos/*/*", "/api/v1/public/logos/*/*",
+                                // Module 24 (Step 8.2): pre-login display branding by slug (same answer for unknown slugs).
+                                "/public/tenants/*/branding", "/api/v1/public/tenants/*/branding",
                                 // Step 6.2: bounce/complaint notices, authenticated by their HMAC signature.
                                 "/email/webhook/bounce", "/api/v1/email/webhook/bounce",
                                 "/whatsapp/webhook", "/api/v1/whatsapp/webhook",

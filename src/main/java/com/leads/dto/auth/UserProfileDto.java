@@ -23,6 +23,8 @@ public class UserProfileDto {
     private Boolean isTrustedUser;
     private Long organizationId;
     private String organizationName;
+    /** Module 24 (Step 8.2): the organization's slug (branding and the X-Tenant-Slug header). */
+    private String organizationSlug;
     private Long roleId;
     private String roleName;
     private RoleLevel roleLevel;

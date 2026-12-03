@@ -22,6 +22,21 @@ public class TenantController {
     private final TenantManagementService tenantService;
     private final com.leads.tenant.logo.LogoService logos;
     private final com.leads.tenant.reference.TenantReferenceData referenceData;
+    private final com.leads.tenant.audit.TenantAuditService audit;
+
+    // ---- Module 24 (Step 8.2): the organization's own audit log (read only)
+    @GetMapping("/audit")
+    @PreAuthorize("hasAuthority('ROLE_SUPER_ADMIN') or hasAuthority('ROLE_ORGANIZATION')")
+    @Operation(summary = "The organization's audit log", description = "Org admins only, own organization. Newest first; from / to are days in the "
+            + "organization's timezone (returned as timezone); action (contains), outcome (SUCCESS|DENIED|FAILED), actorUserId; page, size (max 100). "
+            + "Request bodies were masked when recorded.")
+    public ResponseEntity<com.leads.tenant.audit.TenantAuditService.Page> audit(@RequestParam Long organizationId,
+            @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate from,
+            @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate to,
+            @RequestParam(required = false) String action, @RequestParam(required = false) String outcome, @RequestParam(required = false) Long actorUserId,
+            @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size) {
+        return ResponseEntity.ok(audit.list(organizationId, from, to, action, outcome, actorUserId, page, size));
+    }
 
     private static final String LOGO_DOC = "Multipart field 'file': PNG or JPEG (checked by content), at most 400 KB. Stored in object storage and served at "
             + "public/logos/{kind}/{id}?v={hash}; also kept as before in logoUrl while the old format is phased out. 404 FEATURE_DISABLED while flag "

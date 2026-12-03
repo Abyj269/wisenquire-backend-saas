@@ -24,6 +24,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final CustomUserDetailsService customUserDetailsService;
     private final com.leads.repository.UserRepository users;
     private final com.leads.platform.impersonation.ImpersonationGuard impersonation;
+    private final com.leads.flags.FeatureFlags flags;
+
+    /** Module 24 (D4): the slug the frontend was opened for; checked against the token's org, never used to authorise. */
+    public static final String TENANT_SLUG_HEADER = "X-Tenant-Slug";
 
     /** Request attribute: the token's session version is stale (D12 SESSION_REVOKED in the 401 body). */
     public static final String SESSION_REVOKED_ATTRIBUTE = "auth.sessionRevoked";
@@ -80,6 +84,21 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 // Logging/tenant context only; cleared by RequestTraceFilter at request end.
                 TenantContext.set(tokenProvider.getContextClaims(jwt));
                 support.ifPresent(TenantContext::setImpersonation);
+                // Module 24 (Step 8.2, D4): with branding.runtime on for the org, a slug header that is not this org's
+                // slug is refused (a page opened for tenant B must not act as tenant A). No header = no check.
+                String claimedSlug = request.getHeader(TENANT_SLUG_HEADER);
+                var org = user.getOrganization();
+                if (StringUtils.hasText(claimedSlug) && org != null && flags.isOn(com.leads.flags.FeatureFlag.BRANDING_RUNTIME, org.getId())
+                        && !claimedSlug.trim().equalsIgnoreCase(org.getSlug())) {
+                    SecurityContextHolder.clearContext();
+                    TenantContext.clear();
+                    response.setStatus(com.leads.exception.ErrorCode.FORBIDDEN.status.value());
+                    response.setContentType("application/json");
+                    response.setCharacterEncoding(java.nio.charset.StandardCharsets.UTF_8.name());
+                    response.getWriter().write(com.leads.exception.ErrorBodies.json(com.leads.exception.ErrorCode.FORBIDDEN,
+                            "This page was opened for another organization. Sign in on your organization's address."));
+                    return;
+                }
                 }
             }
         } catch (Exception ex) {

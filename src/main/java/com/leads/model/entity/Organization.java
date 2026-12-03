@@ -61,6 +61,19 @@ public class Organization {
     @Column(columnDefinition = "LONGTEXT")
     private String logoUrl;
 
+    /** Module 24 (V116): display branding while branding.runtime is on for the org; null = the default brand. */
+    @Column(name = "display_name", length = 100)
+    private String displayName;
+
+    @Column(name = "primary_color", length = 7)
+    private String primaryColor;
+
+    @Column(name = "accent_color", length = 7)
+    private String accentColor;
+
+    @Column(name = "login_message", length = 300)
+    private String loginMessage;
+
     /** Module 03 P4: the logo's object-storage key (null = not stored yet; logo_url then holds the base64 data URI). */
     @Column(name = "logo_key", length = 255)
     private String logoKey;

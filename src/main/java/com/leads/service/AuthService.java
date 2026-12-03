@@ -389,6 +389,7 @@ public class AuthService {
                 .isTrustedUser(user.getIsTrustedUser())
                 .organizationId(user.getOrganization() != null ? user.getOrganization().getId() : null)
                 .organizationName(user.getOrganization() != null ? user.getOrganization().getName() : null)
+                .organizationSlug(user.getOrganization() != null ? user.getOrganization().getSlug() : null)
                 .roleId(role.getId())
                 .roleName(role.getRoleName())
                 .roleLevel(role.getRoleLevel())

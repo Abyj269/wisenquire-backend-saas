@@ -33,6 +33,7 @@ public class TenantManagementService {
     private final com.leads.flags.FeatureFlags flags;
     private final com.leads.entitlement.EntitlementService entitlements;
     private final com.leads.tenant.logo.LogoService logos;
+    private final com.leads.tenant.branding.BrandingService branding;
 
     // --- Organizations ---
     @Transactional(readOnly = true)
@@ -69,6 +70,12 @@ public class TenantManagementService {
         String orgLogo = keepLogo(dto.getLogoUrl(), org.getLogoUrl());
         if (!java.util.Objects.equals(orgLogo, org.getLogoUrl())) { org.setLogoKey(null); org.setLogoHash(null); }
         org.setLogoUrl(orgLogo);
+        // Module 24 (Step 8.2): display branding. Absent (null) = unchanged; blank = back to the default brand.
+        if (dto.getDisplayName() != null) org.setDisplayName(com.leads.tenant.branding.BrandingRules.displayName(dto.getDisplayName()));
+        if (dto.getPrimaryColor() != null) org.setPrimaryColor(com.leads.tenant.branding.BrandingRules.color(dto.getPrimaryColor(), "primaryColor"));
+        if (dto.getAccentColor() != null) org.setAccentColor(com.leads.tenant.branding.BrandingRules.color(dto.getAccentColor(), "accentColor"));
+        if (dto.getLoginMessage() != null) org.setLoginMessage(com.leads.tenant.branding.BrandingRules.message(dto.getLoginMessage()));
+        branding.evict(org.getSlug());
         if (dto.getIsActive() != null) {
             org.setIsActive(dto.getIsActive());
         }
@@ -566,6 +573,10 @@ public class TenantManagementService {
                 .name(o.getName())
                 .code(o.getCode())
                 .slug(o.getSlug())
+                .displayName(o.getDisplayName())
+                .primaryColor(o.getPrimaryColor())
+                .accentColor(o.getAccentColor())
+                .loginMessage(o.getLoginMessage())
                 .subscriptionPlan(o.getSubscriptionPlan())
                 .logoUrl(logos.display(com.leads.tenant.logo.LogoService.Kind.ORGANIZATION, o.getId(), o.getId(), o.getLogoUrl(), o.getLogoKey(), o.getLogoHash()))
                 .isActive(o.getIsActive())

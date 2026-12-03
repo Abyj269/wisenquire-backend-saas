@@ -26,5 +26,10 @@ public class OrganizationDto {
     private Boolean isActive;
     private String subscriptionPlan;
     private String logoUrl;
+    /** Module 24 (Step 8.2): display branding (shown while branding.runtime is on). Colours #rrggbb; message plain text, at most 300. */
+    private String displayName;
+    private String primaryColor;
+    private String accentColor;
+    private String loginMessage;
     private LocalDateTime createdAt;
 }

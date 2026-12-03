@@ -115,6 +115,8 @@ final class TenantRows {
                     p.watch(() -> f.state(Branch.class, branch, b -> String.valueOf(b.getLogoUrl()).length() + "|" + b.getLogoKey()));
                     return delete("/tenant/branches/{id}/logo", branch);
                 }).onlyFor(MANAGERS).deniedFor(AGENTS),
+                EndpointSpec.of("GET /tenant/audit", ORG, (f, s, p) -> get("/tenant/audit").param("organizationId", str(f.org(s.org()))))
+                        .onlyFor(Persona.ORG_ADMIN).deniedFor(Persona.COMPANY_MGR, Persona.BRANCH_MGR, Persona.AGENT_OWN_1),
                 EndpointSpec.of("GET /tenant/reference-data", ORG,
                         (f, s, p) -> get("/tenant/reference-data").param("organizationId", str(f.org(s.org())))),
 
