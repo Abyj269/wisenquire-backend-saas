@@ -30,6 +30,8 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class AdAccountConnectionService {
+    /** Module 19 P3 (Step 7.7): ADS feature and ad-connections limit on connect. */
+    private final com.leads.entitlement.EntitlementService entitlements;
     private final org.springframework.transaction.PlatformTransactionManager transactions;
     private final TenantAccess access;
 
@@ -115,6 +117,14 @@ public class AdAccountConnectionService {
 
         connection.setExternalAccountId(externalAccountId);
         connection.setDisplayName(req.getDisplayName());
+        // Module 19 P3 (Step 7.7): a new or re-activated connection needs the plan's ADS feature and a free slot in its
+        // ad-connections limit (live count: deactivating or deleting frees it).
+        boolean willBeActive = req.getIsActive() == null || req.getIsActive();
+        if (willBeActive && (isNew || !Boolean.TRUE.equals(connection.getIsActive()))) {
+            long org = company.getOrganization().getId();
+            entitlements.require(org, com.leads.entitlement.Feature.ADS);
+            entitlements.check(org, com.leads.entitlement.Metric.AD_CONNECTIONS, 1);
+        }
         connection.setIsActive(req.getIsActive() != null ? req.getIsActive() : true);
 
         if (req.getProvider() == AdProvider.META) {

@@ -17,4 +17,10 @@ public interface BroadcastService {
 
     /** Module 16 P1: resumes a stalled chunked broadcast; false when it is not stalled, not chunked, or another node took it. */
     boolean resumeStalled(Long broadcastId);
+
+    /**
+     * Module 16 P3 (Step 7.7): a SCHEDULED broadcast the scheduler could not start because it was refused (plan limit,
+     * feature, send limit, trial cap): mark it FAILED with the D12 code, so it is not retried every minute.
+     */
+    void failScheduled(Long broadcastId, String code, String message);
 }

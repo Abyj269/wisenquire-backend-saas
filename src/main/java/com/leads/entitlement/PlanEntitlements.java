@@ -168,6 +168,15 @@ public class PlanEntitlements implements EntitlementService {
     }
 
     @Override
+    public void record(long organizationId, Metric metric, long delta) {
+        if (!metric.metered() || delta == 0) return;
+        String period = period(metric, resolve(organizationId).zone());
+        jdbc.update("INSERT IGNORE INTO usage_counters (organization_id, metric, period, used) VALUES (?, ?, ?, 0)", organizationId, metric.key, period);
+        jdbc.update("UPDATE usage_counters SET used = GREATEST(used + ?, 0) WHERE organization_id = ? AND metric = ? AND period = ?",
+                delta, organizationId, metric.key, period);
+    }
+
+    @Override
     public void release(long organizationId, Metric metric, long n) {
         if (!metric.metered()) return;
         String period = period(metric, resolve(organizationId).zone());

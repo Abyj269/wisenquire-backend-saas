@@ -23,4 +23,10 @@ public interface EntitlementService {
     void check(long organizationId, Metric metric, long n);
     void consume(long organizationId, Metric metric, long n);
     void release(long organizationId, Metric metric, long n);
+
+    /**
+     * Step 7.7: corrects a metered counter by {@code delta} (positive or negative) WITHOUT checking the limit, for use
+     * that already happened (e.g. an AI call whose real token count differs from its estimate). Never throws for a limit.
+     */
+    default void record(long organizationId, Metric metric, long delta) { }
 }

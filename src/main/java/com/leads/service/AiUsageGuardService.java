@@ -47,6 +47,9 @@ public class AiUsageGuardService {
     private final WhatsAppScheduleService scheduleService;
     private final BranchRepository branchRepo;
     private final TenantAccess access;
+    /** Module 18 P3 (Step 7.7): the organization's monthly AI token cap (plan), next to the per-branch caps. */
+    private final com.leads.entitlement.EntitlementService entitlements;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     @Value
     public static class Reservation {
@@ -93,6 +96,8 @@ public class AiUsageGuardService {
         newTransaction().executeWithoutResult(st -> {
             counterRepo.release(reservation.getBranchId(), "DAY", reservation.getDayKey(), reservation.getEstimatedTokens());
             counterRepo.release(reservation.getBranchId(), "MONTH", reservation.getMonthKey(), reservation.getEstimatedTokens());
+            Long org = organizationOf(reservation.getBranchId());
+            if (org != null) entitlements.release(org, com.leads.entitlement.Metric.AI_TOKENS_MONTH, reservation.getEstimatedTokens());
         });
     }
 
@@ -135,6 +140,10 @@ public class AiUsageGuardService {
             throw limitExceeded(LimitType.MONTHLY_TOKENS, monthCounter.getEstimatedTokens(), settings.getMonthlyTokenCap(), companyClock.toServer(branch.getCompany(), startOfNextMonth(now)));
         }
 
+        // Module 18 P3 (Step 7.7): the organization's monthly plan cap, reserved in the same transaction as the branch
+        // counters (atomic; rolled back with them if anything later refuses). 409 ENTITLEMENT_LIMIT when enforced.
+        entitlements.consume(branch.getCompany().getOrganization().getId(), com.leads.entitlement.Metric.AI_TOKENS_MONTH, estimatedTokens);
+
         return new Reservation(branchId, dayKey, monthKey, estimatedTokens);
     }
 
@@ -154,6 +163,15 @@ public class AiUsageGuardService {
         if (delta == 0) return;
         counterRepo.applyTokenDelta(reservation.getBranchId(), "DAY", reservation.getDayKey(), delta);
         counterRepo.applyTokenDelta(reservation.getBranchId(), "MONTH", reservation.getMonthKey(), delta);
+        // The call already ran: correct the organization's counter too, without a limit check.
+        Long org = organizationOf(reservation.getBranchId());
+        if (org != null) entitlements.record(org, com.leads.entitlement.Metric.AI_TOKENS_MONTH, delta);
+    }
+
+    private Long organizationOf(Long branchId) {
+        java.util.List<Long> org = jdbc.queryForList("SELECT c.organization_id FROM branches b JOIN companies c ON c.id = b.company_id WHERE b.id = ?",
+                Long.class, branchId);
+        return org.isEmpty() ? null : org.get(0);
     }
 
     @Transactional(readOnly = true)

@@ -89,7 +89,7 @@ Defaults are the `feature_flags.enabled_default` values shipped by the migration
 | `billing.einvoice` | OFF | OFF | module-22 | 2028-06-30 | not yet (Phase 3) | India e-invoicing |
 | `wa.cost_display` | OFF | OFF; ON per org once the rate card is entered | module-23 | 2028-06-30 | Step 7.5 | capture of Meta's per-message pricing from status webhooks, estimates, the WhatsApp costs page and the cost alert (`whatsapp-costs.md`) |
 | `wa.cost_actuals_sync` | OFF | OFF; ON per org after a staging check with a real Meta app | module-23 | 2028-06-30 | Step 7.5 (V107) | daily read of Meta's actual costs (pricing analytics) with the tenant's own token |
-| `wa.tenant_send_limit` | OFF | OFF until Step 7.7 wires the send paths | module-23 | 2028-06-30 | Step 7.5 (hook only) | the tenant-set monthly limit on template sends (429 `WA_SEND_LIMIT`) |
+| `wa.tenant_send_limit` | OFF | OFF; ON per org when a tenant wants its own monthly limit | module-23 | 2028-06-30 | Step 7.5 (hook), Step 7.7 (inbox templates, broadcasts) | the tenant-set monthly limit on template sends (429 `WA_SEND_LIMIT`) |
 | `branding.runtime` | OFF | OFF | module-24 | 2028-06-30 | not yet (Phase 4) | runtime per-tenant branding |
 
 - Related properties (not flags; set per deployment): `PLATFORM_MFA_REQUIRED` (default false, owner decision 2026-11-30), `PLATFORM_BREAK_GLASS_LEGACY_SUPER_ADMIN` (default false), `CAPTCHA_MODE` (turnstile) / `TURNSTILE_SECRET`, `CAPTCHA_PASSWORD_RESET` (default false), `TENANT_PURGE_MODE` (DRY_RUN), `TENANT_LIFECYCLE_ENABLED`. Frontend runtime config: `turnstileSiteKey`, `signupEnabled` (default false).

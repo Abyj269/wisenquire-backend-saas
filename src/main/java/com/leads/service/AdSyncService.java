@@ -22,6 +22,9 @@ import java.util.List;
 @RequiredArgsConstructor
 @Slf4j
 public class AdSyncService {
+    /** Module 19 P3 (Step 7.7): the scheduled sync skips orgs without ADS or that are suspended/cancelled. */
+    private final com.leads.entitlement.EntitlementService entitlements;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
     private final TenantAccess access;
 
     private final AdAccountConnectionRepository connectionRepo;
@@ -34,8 +37,13 @@ public class AdSyncService {
     public void runScheduledSync() {
         com.leads.jobs.JobRuns.record(com.leads.jobs.ScheduledJob.ADS_SYNC);
         // Module 19 P1 (F-3 / job context): each connection runs as its own company, with orgId in the log context.
+        java.util.Map<Long, Boolean> syncable = new java.util.HashMap<>();
         for (Object[] scope : connectionRepo.findActiveScopes()) {
             Long connectionId = (Long) scope[0];
+            // Module 19 P3 (Step 7.7): skip organizations whose plan lacks ADS (when enforced) or that are suspended or
+            // cancelled; their connections stay as they are and sync again once that changes.
+            Long org = (Long) scope[2];
+            if (!syncable.computeIfAbsent(org, this::syncable)) continue;
             TenantAccess.asCompanyJob((Long) scope[1], (Long) scope[2], () -> connectionRepo.findById(connectionId).ifPresent(connection -> {
                 try {
                     syncConnectionService.syncConnection(connection);
@@ -46,6 +54,13 @@ public class AdSyncService {
                 }
             }));
         }
+    }
+
+    /** Module 19 P3 (Step 7.7): whether the scheduled sync runs for this organization (plan has ADS, not suspended/cancelled). */
+    public boolean syncable(Long org) {
+        java.util.List<String> status = jdbc.queryForList("SELECT status FROM organizations WHERE id = ?", String.class, org);
+        if (!status.isEmpty() && ("SUSPENDED".equals(status.get(0)) || "CANCELLED".equals(status.get(0)))) return false;
+        return entitlements.allows(org, com.leads.entitlement.Feature.ADS);
     }
 
     /** Manual "Sync Now" — single connection, synchronous, so the admin UI gets immediate feedback. Rethrows on failure (after recording it) so the controller surfaces a real error. */

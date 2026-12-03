@@ -34,6 +34,9 @@ public class BroadcastDto {
     private Integer deliveredCount;
     private Integer readCount;
     private Integer failedCount;
+    /** Module 16 P3: why the broadcast FAILED before sending (D12 code and message), else null. */
+    private String failureCode;
+    private String failureMessage;
     private String createdByUserName;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;

@@ -114,4 +114,11 @@ public class Broadcast {
     /** Module 16 P1: set per chunk by the chunked sender (server wall-clock); the recovery job resumes a stale one. */
     @Column(name = "last_heartbeat_at")
     private LocalDateTime lastHeartbeatAt;
+
+    /** Module 16 P3 (V83): why it FAILED before sending (D12 code, e.g. ENTITLEMENT_LIMIT), set by the scheduler. */
+    @Column(name = "failure_code", length = 40)
+    private String failureCode;
+
+    @Column(name = "failure_message", length = 255)
+    private String failureMessage;
 }

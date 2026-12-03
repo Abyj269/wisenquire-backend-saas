@@ -56,6 +56,10 @@ public class BroadcastSchedulerService {
     private final BroadcastService broadcastService;
     private final CompanyClock companyClock;
 
+    /** D12 codes that mean "not allowed to send now": the scheduled broadcast fails instead of being retried. */
+    static final java.util.Set<com.leads.exception.ErrorCode> REFUSALS = java.util.EnumSet.of(com.leads.exception.ErrorCode.ENTITLEMENT_LIMIT,
+            com.leads.exception.ErrorCode.FEATURE_NOT_IN_PLAN, com.leads.exception.ErrorCode.WA_SEND_LIMIT, com.leads.exception.ErrorCode.TRIAL_SEND_CAP);
+
     @Scheduled(fixedDelayString = "${broadcast.scheduler.check-ms:60000}", initialDelayString = "${broadcast.scheduler.initial-delay-ms:0}")
     @net.javacrumbs.shedlock.spring.annotation.SchedulerLock(name = com.leads.jobs.JobLocks.BROADCAST_SCHEDULER, lockAtMostFor = "PT5M", lockAtLeastFor = "PT10S")
     public void processScheduledBroadcasts() {
@@ -82,6 +86,15 @@ public class BroadcastSchedulerService {
                 // AccessDeniedException (scheduler thread has no SecurityContext).
                 TenantAccess.inCompany(companyId, () ->
                         broadcastService.sendBroadcast(broadcastId));
+            } catch (com.leads.exception.ApiException refused) {
+                // Module 16 P3 (Step 7.7): refused by a plan limit (after a downgrade), the plan, the tenant's send
+                // limit or the trial cap: FAILED with the reason, instead of being retried every minute.
+                if (REFUSALS.contains(refused.getCode())) {
+                    log.info("[BROADCAST SCHEDULER] Broadcast ID {} refused ({}): marked FAILED", broadcastId, refused.getCode());
+                    TenantAccess.inCompany(companyId, () -> broadcastService.failScheduled(broadcastId, refused.getCode().name(), refused.getMessage()));
+                } else {
+                    log.error("[BROADCAST SCHEDULER] Failed to trigger broadcast ID {}: {}", broadcastId, refused.getMessage(), refused);
+                }
             } catch (Exception ex) {
                 log.error("[BROADCAST SCHEDULER] Failed to trigger broadcast ID {}: {}",
                         broadcastId, ex.getMessage(), ex);

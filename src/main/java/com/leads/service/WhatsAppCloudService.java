@@ -73,6 +73,8 @@ public class WhatsAppCloudService {
     private final com.leads.whatsapp.cost.WhatsAppChargeCapture chargeCapture;
     /** Module 06 P3 (Step 7.6): the monthly lead limit, checked before an automatic lead is created. */
     private final com.leads.entitlement.EntitlementService entitlements;
+    /** Module 12 P3 (Step 7.7): the optional tenant-set WhatsApp send limit (module 23). */
+    private final com.leads.whatsapp.cost.WhatsAppSendLimit sendLimit;
 
     @Value("${whatsapp.cloud-api.verify-token:LEAD_SYSTEM_SECURE_VERIFY_TOKEN_2026}")
     private String defaultVerifyToken;
@@ -802,8 +804,12 @@ public class WhatsAppCloudService {
         });
         if (target.existing() != null) return target.existing();
         // Module 20: a template opens a business-initiated conversation; a flagged trial sends at most 50 a day.
-        if ("TEMPLATE".equals(messageType) && target.config() != null && target.config().getCompany() != null)
+        if ("TEMPLATE".equals(messageType) && target.config() != null && target.config().getCompany() != null) {
             companyEntitlements.checkTemplateSend(target.config().getCompany().getId());
+            // Module 12 P3 (Step 7.7): the optional tenant-set monthly limit (module 23; off unless the flag and the
+            // company's own setting are on). Free-form replies inside the 24-hour window are never counted or refused.
+            sendLimit.check(target.config().getCompany().getId(), 1);
+        }
 
         // The live template is checked before anything is saved (a wrong template is a 400, not a FAILED message).
         com.fasterxml.jackson.databind.JsonNode liveTemplate = null;

@@ -62,7 +62,8 @@ Until a rate exists, the page shows "N messages have no rate yet".
   email that month. The page also shows a banner.
 - The monthly send limit counts outbound template messages (including broadcasts and automations, failed ones not
   counted) of the company month. Service-window replies are never counted. Over the limit, a template send gets 429
-  `WA_SEND_LIMIT`. **The send paths call the check from Step 7.7**: keep `wa.tenant_send_limit` OFF until then.
+  `WA_SEND_LIMIT`. Wired in Step 7.7 into inbox template sends and broadcasts (a scheduled broadcast refused by it is
+  marked FAILED with the reason); the inbox and broadcast pages show a banner.
 
 ## Turning it on
 1. Staging: `bash scripts/e2e-whatsapp-costs.sh` (from `deploy/staging`) must pass.

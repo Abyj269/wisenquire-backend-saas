@@ -33,6 +33,10 @@ import java.util.stream.Collectors;
 @Slf4j
 public class BroadcastServiceImpl implements BroadcastService {
 
+    /** Module 16 P3 (Step 7.7): plan limits (active broadcasts, recipients this month). */
+    private final com.leads.entitlement.EntitlementService entitlements;
+    /** Module 16 P3 (Step 7.7): the optional tenant-set WhatsApp send limit (module 23). */
+    private final com.leads.whatsapp.cost.WhatsAppSendLimit sendLimit;
     private final BroadcastRepository broadcastRepo;
     private final BroadcastRecipientRepository recipientRepo;
     private final com.leads.entitlement.CompanyEntitlements companyEntitlements;
@@ -100,6 +104,9 @@ public class BroadcastServiceImpl implements BroadcastService {
         BroadcastStatus initialStatus = scheduledServer != null && scheduledServer.isAfter(companyClock.serverNow())
                 ? BroadcastStatus.SCHEDULED
                 : BroadcastStatus.DRAFT;
+        // Module 16 P3 (Step 7.7): a scheduled broadcast counts as active (scheduled or sending) for the plan's limit.
+        if (initialStatus == BroadcastStatus.SCHEDULED)
+            entitlements.check(company.getOrganization().getId(), com.leads.entitlement.Metric.BROADCAST_ACTIVE_PER_ORG, 1);
 
         Broadcast broadcast = Broadcast.builder()
                 .company(company)
@@ -191,6 +198,17 @@ public class BroadcastServiceImpl implements BroadcastService {
         if (broadcast.getStatus() == BroadcastStatus.SENDING) {
             log.warn("Broadcast ID {} is already SENDING — ignoring duplicate trigger.", broadcastId);
             return mapToDto(broadcast);
+        }
+
+        // Module 16 P3 (Step 7.7), re-checked here for scheduled broadcasts too (a downgrade since they were created):
+        // active broadcasts (this one already counts when it was SCHEDULED), the tenant's monthly WhatsApp limit, then
+        // the plan's recipients this month. consume() runs in this transaction, so any refusal after it rolls it back.
+        long org = broadcast.getCompany().getOrganization().getId();
+        int recipients = broadcast.getTotalRecipients() == null ? 0 : broadcast.getTotalRecipients();
+        entitlements.check(org, com.leads.entitlement.Metric.BROADCAST_ACTIVE_PER_ORG, broadcast.getStatus() == BroadcastStatus.SCHEDULED ? 0 : 1);
+        if (recipients > 0) {
+            sendLimit.check(broadcast.getCompany().getId(), recipients);
+            entitlements.consume(org, com.leads.entitlement.Metric.BROADCAST_RECIPIENTS_MONTH, recipients);
         }
 
         broadcast.setStatus(BroadcastStatus.SENDING);
@@ -392,6 +410,21 @@ public class BroadcastServiceImpl implements BroadcastService {
      * old single-transaction run rolled its results back, so resuming it would send everyone twice.
      * The broadcast's @Version makes sure only one node takes it over. Returns whether it was resumed.
      */
+    @Override
+    public void failScheduled(Long broadcastId, String code, String message) {
+        tx().executeWithoutResult(st -> {
+            access.record(Broadcast.class, broadcastId); // the scheduler's company scope (TenantAccess.inCompany)
+            broadcastRepo.findById(broadcastId)
+                .filter(b -> b.getStatus() == BroadcastStatus.SCHEDULED)
+                .ifPresent(b -> {
+                    b.setStatus(BroadcastStatus.FAILED);
+                    b.setFailureCode(code);
+                    b.setFailureMessage(message == null ? null : message.substring(0, Math.min(255, message.length())));
+                    broadcastRepo.save(b);
+                });
+        });
+    }
+
     @Override
     public boolean resumeStalled(Long broadcastId) {
         LocalDateTime cutoff = companyClock.serverNow().minus(STALL_AFTER);
@@ -1039,6 +1072,8 @@ public class BroadcastServiceImpl implements BroadcastService {
                 .deliveredCount(broadcast.getDeliveredCount())
                 .readCount(broadcast.getReadCount())
                 .failedCount(broadcast.getFailedCount())
+                .failureCode(broadcast.getFailureCode())
+                .failureMessage(broadcast.getFailureMessage())
                 .createdByUserName(broadcast.getCreatedBy() != null ? broadcast.getCreatedBy().getFirstName() + " " + broadcast.getCreatedBy().getLastName() : null)
                 .createdAt(broadcast.getCreatedAt())
                 .updatedAt(broadcast.getUpdatedAt())

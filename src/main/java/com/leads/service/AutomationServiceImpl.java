@@ -27,6 +27,8 @@ import java.util.stream.Collectors;
 @Slf4j
 public class AutomationServiceImpl implements AutomationService {
 
+    /** Module 17 P3 (Step 7.7): AUTOMATION feature and active-automations limit on publish. */
+    private final com.leads.entitlement.EntitlementService entitlements;
     private final TenantAccess access;
     private final AutomationRepository automationRepo;
     private final AutomationExecutionRepository executionRepo;
@@ -126,6 +128,12 @@ public class AutomationServiceImpl implements AutomationService {
     public AutomationDto publishAutomation(Long id) {
         Automation automation = writable(id);
         requirePublishable(automation);
+        // Module 17 P3 (Step 7.7): the plan's AUTOMATION feature and its limit on active automations (live count, so
+        // pausing or deleting frees the slot). Re-publishing an already active one takes no new slot.
+        long org = automation.getCompany().getOrganization().getId();
+        entitlements.require(org, com.leads.entitlement.Feature.AUTOMATION);
+        if (automation.getStatus() != AutomationStatus.ACTIVE)
+            entitlements.check(org, com.leads.entitlement.Metric.AUTOMATIONS, 1);
         automation.setStatus(AutomationStatus.ACTIVE);
         return mapToDto(automationRepo.save(automation));
     }

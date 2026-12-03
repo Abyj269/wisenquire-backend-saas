@@ -54,7 +54,16 @@
      log line**, never failing the webhook), feature `QUOTATIONS` (create, update, send; reading and PDFs stay open),
      feature `DELIVERIES` (create, and switching the company's module on; `GET /settings/delivery-settings` returns
      `planAllowsDeliveries`, and the module is usable when that and the company switch are both on).
-   - Step 7.7: the messaging modules.
+   - **Step 7.7 (messaging modules):** inbox template sends (trial cap, plus the tenant's own monthly limit `WA_SEND_LIMIT`);
+     broadcasts: `broadcast_active_per_org` (create when scheduled, send), the tenant limit and `broadcast_recipients_month`
+     (consumed in the send transaction, so a refusal counts nothing); the **scheduler** marks a refused scheduled broadcast
+     FAILED with `failure_code` / `failure_message` (V83) instead of retrying it every minute; automations: feature
+     `AUTOMATION` + `automations` on publish; AI: the organization's `ai_tokens_month`, reserved with the per-branch
+     counters before the provider call, given back on failure and corrected to the real usage afterwards
+     (`EntitlementService.record`, never refuses); ads: feature `ADS` + `ad_connections` on connect / re-activation, and
+     the hourly sync skips organizations without ADS (enforced) or SUSPENDED / CANCELLED.
+   - The global upgrade dialog shows only while flag `errors.ui_handler` is on for the org: turn it on with
+     `billing.enforce` (Step 7.8). Pages still show their own error message.
    - Frontend (Step 7.6): `EntitlementsService` (`GET /me/entitlements`), `*appHasFeature`, `<app-locked-feature>`;
      Quotations and Deliveries hide their create actions and show a locked card when the plan lacks the feature.
    - `leads_per_month` exists on every plan as unlimited (V101): set real limits on the paid plans before Step 7.8.
