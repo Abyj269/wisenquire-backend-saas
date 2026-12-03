@@ -60,6 +60,8 @@ public enum FeatureFlag {
     WA_COST_ACTUALS_SYNC("wa.cost_actuals_sync", true, "module-23", "2028-06-30"),
     BILLING_ENFORCE("billing.enforce", true, "module-22", "2028-06-30"),
     BILLING_EINVOICE("billing.einvoice", true, "module-22", "2028-06-30"),
+    /** Module 22 P3 (V98, Step 7.2): issuing invoices and credit notes. Default OFF = drafts only, nothing is numbered or issued. */
+    BILLING_INVOICING("billing.invoicing", false, "module-22", "2028-06-30"),
     BRANDING_RUNTIME("branding.runtime", true, "module-24", "2028-06-30");
 
     public final String key;

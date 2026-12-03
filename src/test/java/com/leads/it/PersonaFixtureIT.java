@@ -93,7 +93,8 @@ class PersonaFixtureIT extends AbstractIntegrationTest {
         // Step 7.3b: + 2 platform data-key endpoints (exempt) = 247.
         // Step 7.4: + GET /whatsapp/configs/{id}/setup (matrix rows) = 248.
         // Step 7.5: + 4 WhatsApp cost endpoints (matrix rows) + 3 platform rate-card endpoints (exempt) = 255.
-        assertEquals(255, EndpointCatalog.discover(mappings).size());
+        // Step 7.2: + 6 tenant billing endpoints (matrix rows) + 18 platform billing endpoints (exempt) = 279.
+        assertEquals(279, EndpointCatalog.discover(mappings).size());
     }
 
 

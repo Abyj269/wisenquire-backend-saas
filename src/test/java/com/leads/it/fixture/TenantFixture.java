@@ -444,6 +444,36 @@ public class TenantFixture {
     private volatile Long legacySuperAdminId;
 
     /** Module 21 (Step 6.7): one tenant-realm super-admin (org-less, SUPER_ADMIN role), the user the bypass removal shuts out. */
+    private final java.util.Map<Character, Long[]> billingDocs = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * Module 22 P3 (Step 7.2): one ISSUED invoice and one credit note of {@code org} (A or B), for the tenant billing
+     * matrix rows. Inserted directly (no numbering service needed); numbers are unique per org.
+     * @return {invoiceId, creditNoteId}
+     */
+    public synchronized Long[] billingDocuments(char org) {
+        return billingDocs.computeIfAbsent(org, o -> inTx(() -> {
+            long orgId = org(o);
+            long entity = ((Number) em.createNativeQuery("SELECT id FROM issuing_entities WHERE code = 'IN-MAIN'").getSingleResult()).longValue();
+            em.createNativeQuery("INSERT IGNORE INTO billing_profiles (organization_id, issuing_entity_id, legal_name, country, state_code) VALUES (?, ?, 'IT Org', 'IN', '29')")
+                    .setParameter(1, orgId).setParameter(2, entity).executeUpdate();
+            String suffix = o + "" + (System.nanoTime() % 100000);
+            em.createNativeQuery("INSERT INTO invoices (organization_id, issuing_entity_id, status, series, period_key, seq_no, number, issue_date, currency, "
+                    + "customer_name, customer_country, customer_kind, supplier_tax_id, place_of_supply_state, supply_type, net_total, tax_total, gross_total) "
+                    + "VALUES (?, ?, 'ISSUED', 'ITX/', 'IT', 1, ?, CURRENT_DATE, 'INR', 'IT Org', 'IN', 'B2C', '29AAAAA0000A1ZY', '29', 'INTRA_STATE', 100, 18, 118)")
+                    .setParameter(1, orgId).setParameter(2, entity).setParameter(3, "ITX/" + suffix).executeUpdate();
+            long invoice = ((Number) em.createNativeQuery("SELECT id FROM invoices WHERE number = ?").setParameter(1, "ITX/" + suffix).getSingleResult()).longValue();
+            em.createNativeQuery("INSERT INTO invoice_lines (invoice_id, line_no, description, sac_code, quantity, unit_price, net, tax_components, tax_amount, gross) "
+                    + "VALUES (?, 1, 'IT plan', '998314', 1, 100, 100, '[{\"name\":\"CGST\",\"rate\":9,\"amount\":9.00},{\"name\":\"SGST\",\"rate\":9,\"amount\":9.00}]', 18, 118)")
+                    .setParameter(1, invoice).executeUpdate();
+            em.createNativeQuery("INSERT INTO credit_notes (organization_id, issuing_entity_id, original_invoice_id, status, series, period_key, seq_no, number, issue_date, "
+                    + "currency, reason, net_total, tax_total, gross_total) VALUES (?, ?, ?, 'ISSUED', 'ITC/', 'IT', 1, ?, CURRENT_DATE, 'INR', 'IT', 10, 1.80, 11.80)")
+                    .setParameter(1, orgId).setParameter(2, entity).setParameter(3, invoice).setParameter(4, "ITC/" + suffix).executeUpdate();
+            long cn = ((Number) em.createNativeQuery("SELECT id FROM credit_notes WHERE number = ?").setParameter(1, "ITC/" + suffix).getSingleResult()).longValue();
+            return new Long[]{invoice, cn};
+        }));
+    }
+
     public synchronized Long legacySuperAdmin() {
         if (legacySuperAdminId == null) {
             legacySuperAdminId = inTx(() -> {

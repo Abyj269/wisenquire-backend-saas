@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<!-- Module 22 P3 (Step 7.2): GST Tax Invoice (India) / UAE Tax Invoice, and credit notes. Wording DRAFT until the CA and
+     the UAE accountant sign it off (Q7). Rendered by InvoicePdfService (openhtmltopdf: XHTML, simple CSS). -->
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <title th:text="${title}">Tax Invoice</title>
+  <style>
+    @page { size: A4; margin: 16mm 14mm; }
+    body { font-family: Helvetica, Arial, sans-serif; font-size: 10px; color: #1d2330; }
+    h1 { font-size: 18px; margin: 0 0 4px; }
+    .muted { color: #5b6470; }
+    .watermark { position: fixed; top: 300px; left: 0; width: 100%; text-align: center; font-size: 30px; color: rgba(220, 38, 38, 0.18);
+                 transform: rotate(-30deg); font-weight: bold; }
+    table { width: 100%; border-collapse: collapse; }
+    .parties td { vertical-align: top; width: 50%; padding: 6px 8px; border: 1px solid #d5dae1; }
+    .lines th { background: #f1f4f8; text-align: left; padding: 5px; border: 1px solid #d5dae1; font-size: 9px; }
+    .lines td { padding: 5px; border: 1px solid #d5dae1; vertical-align: top; }
+    .num { text-align: right; white-space: nowrap; }
+    .totals { width: 45%; margin-left: 55%; margin-top: 8px; }
+    .totals td { padding: 3px 5px; }
+    .totals .grand td { font-weight: bold; border-top: 1px solid #1d2330; font-size: 11px; }
+    .meta td { padding: 2px 0; }
+    .note { margin-top: 10px; padding: 6px 8px; border: 1px dashed #b7bec8; }
+    .foot { margin-top: 18px; font-size: 8.5px; color: #5b6470; }
+  </style>
+</head>
+<body>
+<div class="watermark" th:if="${watermark}" th:text="${watermark}">DRAFT</div>
+
+<table>
+  <tr>
+    <td>
+      <h1 th:text="${title}">Tax Invoice</h1>
+      <div class="muted" th:if="${credit}">Against invoice <b th:text="${originalNumber}">INV/26-27/000001</b></div>
+    </td>
+    <td class="num">
+      <table class="meta">
+        <tr><td class="muted" th:text="${credit} ? 'Credit note no.' : 'Invoice no.'">Invoice no.</td><td class="num"><b th:text="${number}">INV/26-27/000123</b></td></tr>
+        <tr><td class="muted">Date</td><td class="num" th:text="${issueDate}">01 Dec 2026</td></tr>
+        <tr th:if="${dueDate}"><td class="muted">Due date</td><td class="num" th:text="${dueDate}">08 Dec 2026</td></tr>
+        <tr th:if="${india}"><td class="muted">Reverse charge</td><td class="num" th:text="${reverseCharge}">No</td></tr>
+      </table>
+    </td>
+  </tr>
+</table>
+
+<table class="parties" style="margin-top: 10px;">
+  <tr>
+    <td>
+      <div class="muted">Supplier</div>
+      <b th:text="${supplierName}">Supplier</b><br/>
+      <span th:text="${supplierAddress}">Address</span><br/>
+      <span th:text="${supplierTaxLabel}">GSTIN</span>: <b th:text="${supplierTaxId}">29AAAAA0000A1ZY</b>
+      <span th:if="${supplierState}"><br/>State: <span th:text="${supplierState}">29 - Karnataka</span></span>
+    </td>
+    <td>
+      <div class="muted" th:text="${credit} ? 'Credited to' : 'Bill to'">Bill to</div>
+      <b th:text="${customerName}">Customer</b><br/>
+      <span th:if="${customerAddress}" th:text="${customerAddress}">Address</span>
+      <span th:if="${customerTaxId}"><br/><span th:text="${customerTaxLabel}">GSTIN</span>: <b th:text="${customerTaxId}">27AAPFU0939F1ZV</b></span>
+      <span th:if="${placeOfSupply}"><br/>Place of supply: <span th:text="${placeOfSupply}">27 - Maharashtra</span></span>
+    </td>
+  </tr>
+</table>
+
+<table class="lines" style="margin-top: 10px;">
+  <tr>
+    <th>#</th><th>Description</th><th th:if="${india}">SAC</th><th class="num">Qty</th><th class="num">Unit price</th>
+    <th class="num">Taxable value</th><th th:text="${india} ? 'GST' : 'VAT'">GST</th><th class="num">Amount</th>
+  </tr>
+  <tr th:each="l : ${lines}">
+    <td th:text="${l.no}">1</td>
+    <td th:text="${l.description}">Plan</td>
+    <td th:if="${india}" th:text="${l.sac}">998314</td>
+    <td class="num" th:text="${l.quantity}">1</td>
+    <td class="num" th:text="${l.unitPrice}">1,499.00</td>
+    <td class="num" th:text="${l.net}">1,499.00</td>
+    <td><div th:each="t : ${l.taxes}" th:text="${t}">CGST 9%: 134.91</div></td>
+    <td class="num" th:text="${l.gross}">1,768.82</td>
+  </tr>
+</table>
+
+<table class="totals">
+  <tr><td>Taxable value</td><td class="num"><span th:text="${currency}">INR</span> <span th:text="${netTotal}">1,499.00</span></td></tr>
+  <tr th:each="c : ${componentTotals}"><td th:text="${c.label}">CGST 9%</td><td class="num" th:text="${c.amount}">134.91</td></tr>
+  <tr><td th:text="${india} ? 'Total GST' : 'Total VAT'">Total GST</td><td class="num" th:text="${taxTotal}">269.82</td></tr>
+  <tr class="grand"><td th:text="${credit} ? 'Total credit' : 'Total'">Total</td><td class="num"><span th:text="${currency}">INR</span> <span th:text="${grossTotal}">1,768.82</span></td></tr>
+</table>
+
+<div style="margin-top: 6px;"><span class="muted">Amount in words:</span> <span th:text="${amountInWords}">Rupees One Thousand ...</span></div>
+<div class="note" th:if="${note}" th:text="${note}">Supply meant for export under LUT without payment of IGST</div>
+<div class="note" th:if="${reason}">Reason: <span th:text="${reason}">reason</span></div>
+
+<div class="foot">
+  This is a computer-generated document and does not need a signature.
+  Tax rules and wording are pending sign-off by the chartered accountant / UAE accountant.
+</div>
+</body>
+</html>

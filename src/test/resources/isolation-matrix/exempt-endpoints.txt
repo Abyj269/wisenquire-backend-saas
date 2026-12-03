@@ -54,3 +54,21 @@ GET /platform/tenants/{id}/entitlements  # platform realm (module 22): PLATFORM_
 PUT /platform/tenants/{id}/entitlement-overrides/{key}  # platform realm (module 22): PLATFORM_ADMIN/FINANCE, audited; EntitlementServiceIT
 DELETE /platform/tenants/{id}/entitlement-overrides/{key}  # platform realm (module 22): PLATFORM_ADMIN/FINANCE, audited; EntitlementServiceIT
 PUT /platform/tenants/{id}/subscription  # platform realm (module 22): PLATFORM_ADMIN/FINANCE, audited; EntitlementServiceIT
+GET /platform/billing/issuing-entities  # platform realm (module 22, Step 7.2): PLATFORM_ADMIN/FINANCE, audited; BillingIT
+POST /platform/billing/issuing-entities  # platform realm (module 22, Step 7.2): PLATFORM_ADMIN/FINANCE, audited; BillingIT
+PUT /platform/billing/issuing-entities/{id}  # platform realm (module 22, Step 7.2): PLATFORM_ADMIN/FINANCE, audited; BillingIT
+GET /platform/billing/tax-rules  # platform realm (module 22, Step 7.2): PLATFORM_ADMIN/FINANCE, audited; BillingIT
+POST /platform/billing/tax-rules  # platform realm (module 22, Step 7.2): PLATFORM_ADMIN/FINANCE, audited; BillingIT
+GET /platform/billing/profiles/{organizationId}  # platform realm (module 22, Step 7.2): PLATFORM_ADMIN/FINANCE, audited; BillingIT
+PUT /platform/billing/profiles/{organizationId}  # platform realm (module 22, Step 7.2): PLATFORM_ADMIN/FINANCE, audited; BillingIT
+GET /platform/billing/invoices  # platform realm (module 22, Step 7.2): PLATFORM_ADMIN/FINANCE, audited; BillingIT
+POST /platform/billing/invoices  # platform realm (module 22, Step 7.2): PLATFORM_ADMIN/FINANCE, audited; BillingIT
+GET /platform/billing/invoices/{id}  # platform realm (module 22, Step 7.2): PLATFORM_ADMIN/FINANCE, audited; BillingIT
+DELETE /platform/billing/invoices/{id}  # platform realm (module 22, Step 7.2): PLATFORM_ADMIN/FINANCE, audited; BillingIT
+POST /platform/billing/invoices/{id}/issue  # platform realm (module 22, Step 7.2): PLATFORM_ADMIN/FINANCE, audited; BillingIT
+POST /platform/billing/invoices/{id}/void  # platform realm (module 22, Step 7.2): PLATFORM_ADMIN/FINANCE, audited; BillingIT
+POST /platform/billing/invoices/{id}/credit-notes  # platform realm (module 22, Step 7.2): PLATFORM_ADMIN/FINANCE, audited; BillingIT
+GET /platform/billing/invoices/{id}/pdf  # platform realm (module 22, Step 7.2): PLATFORM_ADMIN/FINANCE, audited; BillingIT
+GET /platform/billing/credit-notes  # platform realm (module 22, Step 7.2): PLATFORM_ADMIN/FINANCE, audited; BillingIT
+GET /platform/billing/credit-notes/{id}  # platform realm (module 22, Step 7.2): PLATFORM_ADMIN/FINANCE, audited; BillingIT
+GET /platform/billing/credit-notes/{id}/pdf  # platform realm (module 22, Step 7.2): PLATFORM_ADMIN/FINANCE, audited; BillingIT

@@ -1,0 +1,175 @@
+package com.leads.platform.billing;
+
+import com.leads.billing.BillingService;
+import com.leads.billing.InvoicePdfService;
+import com.leads.platform.PlatformAudit;
+import com.leads.platform.PlatformTokens;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Module 22 P3 (Step 7.2): billing in the platform console (FINANCE / ADMIN): issuing entities, tax rules, billing
+ * profiles (including which entity bills a tenant, Q6), invoices (draft, issue, void, credit notes) and the PDFs.
+ * Every change is audited. Issuing needs flag billing.invoicing for the organization.
+ */
+@RestController
+@RequestMapping("/platform/billing")
+@RequiredArgsConstructor
+@Tag(name = "Platform billing", description = "Issuing entities, tax rules, invoices and credit notes")
+public class PlatformBillingController {
+
+    private static final String FINANCE = "hasAuthority('PLATFORM_ADMIN') or hasAuthority('PLATFORM_FINANCE')";
+
+    private final BillingService billing;
+    private final InvoicePdfService pdfs;
+    private final PlatformAudit audit;
+
+    // ---- issuing entities
+    @GetMapping("/issuing-entities")
+    @PreAuthorize(FINANCE)
+    @Operation(summary = "Issuing entities", description = "placeholder = 1 marks the seeded PLACEHOLDER entities (replace their details before invoicing).")
+    public ResponseEntity<List<Map<String, Object>>> entities() { return ResponseEntity.ok(billing.entities()); }
+
+    @PostMapping("/issuing-entities")
+    @PreAuthorize(FINANCE)
+    @Operation(summary = "Add an issuing entity", description = "GSTIN (check character, state) or TRN validated; the series must give numbers of at most 16 characters in India. Audited.")
+    public ResponseEntity<Map<String, Object>> addEntity(@AuthenticationPrincipal PlatformTokens.Principal me, @RequestBody(required = false) BillingService.EntityChange body) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(billing.saveEntity(me, null, body));
+    }
+
+    @PutMapping("/issuing-entities/{id}")
+    @PreAuthorize(FINANCE)
+    @Operation(summary = "Change an issuing entity", description = "Same checks as add. Audited.")
+    public ResponseEntity<Map<String, Object>> saveEntity(@AuthenticationPrincipal PlatformTokens.Principal me, @PathVariable long id,
+                                                          @RequestBody(required = false) BillingService.EntityChange body) {
+        return ResponseEntity.ok(billing.saveEntity(me, id, body));
+    }
+
+    // ---- tax rules
+    @GetMapping("/tax-rules")
+    @PreAuthorize(FINANCE)
+    @Operation(summary = "Tax rules", description = "India GST and UAE VAT, data-driven. draft = 1 until the CA / accountant signs off.")
+    public ResponseEntity<List<Map<String, Object>>> rules() { return ResponseEntity.ok(billing.rules()); }
+
+    @PostMapping("/tax-rules")
+    @PreAuthorize(FINANCE)
+    @Operation(summary = "Add a tax rule", description = "A change is a new rule from validFrom; issued invoices keep theirs. Audited.")
+    public ResponseEntity<Map<String, Object>> addRule(@AuthenticationPrincipal PlatformTokens.Principal me, @RequestBody(required = false) BillingService.RuleChange body) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(billing.addRule(me, body));
+    }
+
+    // ---- billing profiles
+    @GetMapping("/profiles/{organizationId}")
+    @PreAuthorize(FINANCE)
+    @Operation(summary = "A tenant's billing profile")
+    public ResponseEntity<Map<String, Object>> profile(@PathVariable long organizationId) { return ResponseEntity.ok(billing.profile(organizationId)); }
+
+    @PutMapping("/profiles/{organizationId}")
+    @PreAuthorize(FINANCE)
+    @Operation(summary = "Change a tenant's billing profile", description = "Also issuingEntityId (which entity bills the tenant, Q6). Audited.")
+    public ResponseEntity<Map<String, Object>> saveProfile(@AuthenticationPrincipal PlatformTokens.Principal me, @PathVariable long organizationId,
+                                                           @RequestBody(required = false) BillingService.ProfileChange body) {
+        Map<String, Object> saved = billing.saveProfile(organizationId, body, true);
+        audit.record(organizationId, me.id(), "PUT /platform/billing/profiles/{organizationId}", "billing-profile", organizationId,
+                Map.of("issuingEntityId", saved.get("issuing_entity_id")));
+        return ResponseEntity.ok(saved);
+    }
+
+    // ---- invoices
+    @GetMapping("/invoices")
+    @PreAuthorize(FINANCE)
+    @Operation(summary = "Invoices", description = "All tenants, or one (organizationId); optional status DRAFT|ISSUED|PAID|VOID.")
+    public ResponseEntity<List<Map<String, Object>>> invoices(@RequestParam(required = false) Long organizationId, @RequestParam(required = false) String status) {
+        return ResponseEntity.ok(billing.invoices(organizationId, status, false));
+    }
+
+    @PostMapping("/invoices")
+    @PreAuthorize(FINANCE)
+    @Operation(summary = "Create a draft invoice", description = "Body {organizationId, lines: [{description, sacCode?, quantity, unitPrice, source?}], dueDays?}. "
+            + "The issuing entity and currency come from the tenant's billing profile. Audited.")
+    public ResponseEntity<Map<String, Object>> draft(@AuthenticationPrincipal PlatformTokens.Principal me, @RequestBody(required = false) BillingService.DraftRequest body) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(billing.createDraft(me, body));
+    }
+
+    @GetMapping("/invoices/{id}")
+    @PreAuthorize(FINANCE)
+    @Operation(summary = "One invoice", description = "With its lines (tax components per line) and credit notes.")
+    public ResponseEntity<Map<String, Object>> invoice(@PathVariable long id) { return ResponseEntity.ok(billing.invoice(id)); }
+
+    @DeleteMapping("/invoices/{id}")
+    @PreAuthorize(FINANCE)
+    @Operation(summary = "Delete a draft", description = "Drafts only: an issued invoice is voided or credited. Audited.")
+    public ResponseEntity<Void> deleteDraft(@AuthenticationPrincipal PlatformTokens.Principal me, @PathVariable long id) {
+        billing.deleteDraft(me, id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/invoices/{id}/issue")
+    @PreAuthorize(FINANCE)
+    @Operation(summary = "Issue a draft", description = "Body {issueDate?, supplyDate?} (default today for the issuing entity; never in the future or before the "
+            + "series' last document). Decides the tax, snapshots it per line and takes the next gap-free number. Needs flag billing.invoicing. Audited.")
+    public ResponseEntity<Map<String, Object>> issue(@AuthenticationPrincipal PlatformTokens.Principal me, @PathVariable long id,
+                                                     @RequestBody(required = false) BillingService.IssueRequest body) {
+        return ResponseEntity.ok(billing.issue(me, id, body));
+    }
+
+    @PostMapping("/invoices/{id}/void")
+    @PreAuthorize(FINANCE)
+    @Operation(summary = "Void an issued invoice", description = "Body {reason}. Only before payment and without credit notes; the number is kept. Audited.")
+    public ResponseEntity<Map<String, Object>> voidInvoice(@AuthenticationPrincipal PlatformTokens.Principal me, @PathVariable long id,
+                                                           @RequestBody(required = false) Map<String, String> body) {
+        return ResponseEntity.ok(billing.voidInvoice(me, id, body == null ? null : body.get("reason")));
+    }
+
+    @PostMapping("/invoices/{id}/credit-notes")
+    @PreAuthorize(FINANCE)
+    @Operation(summary = "Issue a credit note", description = "Body {reason, fullInvoice?, lines?: [{invoiceLineId, net}]}. Never more than is left per line; the "
+            + "tax reverses with it. Needs flag billing.invoicing. Audited.")
+    public ResponseEntity<Map<String, Object>> creditNote(@AuthenticationPrincipal PlatformTokens.Principal me, @PathVariable long id,
+                                                          @RequestBody(required = false) BillingService.CreditRequest body) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(billing.creditNote(me, id, body));
+    }
+
+    @GetMapping("/invoices/{id}/pdf")
+    @PreAuthorize(FINANCE)
+    @Operation(summary = "Invoice PDF")
+    public ResponseEntity<byte[]> invoicePdf(@PathVariable long id) {
+        return pdf(pdfs.invoicePdf(id), "invoice-" + id + ".pdf");
+    }
+
+    // ---- credit notes
+    @GetMapping("/credit-notes")
+    @PreAuthorize(FINANCE)
+    @Operation(summary = "Credit notes", description = "All tenants, or one (organizationId).")
+    public ResponseEntity<List<Map<String, Object>>> creditNotes(@RequestParam(required = false) Long organizationId) {
+        return ResponseEntity.ok(billing.creditNotes(organizationId));
+    }
+
+    @GetMapping("/credit-notes/{id}")
+    @PreAuthorize(FINANCE)
+    @Operation(summary = "One credit note")
+    public ResponseEntity<Map<String, Object>> creditNote(@PathVariable long id) { return ResponseEntity.ok(billing.creditNoteDetail(id)); }
+
+    @GetMapping("/credit-notes/{id}/pdf")
+    @PreAuthorize(FINANCE)
+    @Operation(summary = "Credit note PDF")
+    public ResponseEntity<byte[]> creditNotePdf(@PathVariable long id) {
+        return pdf(pdfs.creditNotePdf(id), "credit-note-" + id + ".pdf");
+    }
+
+    private static ResponseEntity<byte[]> pdf(byte[] body, String filename) {
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF)
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"").body(body);
+    }
+}
