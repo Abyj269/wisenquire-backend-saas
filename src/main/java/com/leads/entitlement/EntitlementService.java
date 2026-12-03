@@ -14,6 +14,12 @@ package com.leads.entitlement;
  */
 public interface EntitlementService {
     void require(long organizationId, Feature feature);
+
+    /**
+     * Module 09 P3 (Step 7.6): whether the feature can be used now (in the plan, or limits not enforced yet), for
+     * showing or hiding a module. No side effect (no shadow event); the write paths still call {@link #require}.
+     */
+    default boolean allows(long organizationId, Feature feature) { return true; }
     void check(long organizationId, Metric metric, long n);
     void consume(long organizationId, Metric metric, long n);
     void release(long organizationId, Metric metric, long n);

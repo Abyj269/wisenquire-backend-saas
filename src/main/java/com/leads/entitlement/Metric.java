@@ -21,7 +21,9 @@ public enum Metric {
     /** AI tokens a month (metered). */
     AI_TOKENS_MONTH("ai_tokens_month"),
     /** Active ad-account connections. */
-    AD_CONNECTIONS("ad_connections");
+    AD_CONNECTIONS("ad_connections"),
+    /** Module 06 P3 (Step 7.6): leads created this month, counted live per company month (company timezone, D15). */
+    LEADS_PER_MONTH("leads_per_month");
 
     /** Metered limits are counted in usage_counters (consume/release); the others are counted live from the data. */
     public boolean metered() {

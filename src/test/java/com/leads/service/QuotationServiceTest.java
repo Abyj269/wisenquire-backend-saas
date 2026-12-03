@@ -25,6 +25,8 @@ class QuotationServiceTest {
     @Mock QuotationPdfService pdfService;
     @Mock AuthService authService;
     @Mock LeadService leadService;
+    /** Step 7.6 (module 08 P3): the QUOTATIONS plan feature (allowed: the mock does nothing). */
+    @Mock com.leads.entitlement.EntitlementService entitlements;
     @org.mockito.Spy CompanyClock companyClock = new CompanyClock(java.time.Clock.system(CompanyClock.SERVER_ZONE));
     /** S3-d (module 12): sendViaWhatsApp runs its own short transactions. */
     @Mock org.springframework.transaction.PlatformTransactionManager txManager;
@@ -45,7 +47,7 @@ class QuotationServiceTest {
     }
 
     @Test void wrongLeadConversationCannotReceiveQuote() {
-        var company = Company.builder().id(1L).build();
+        var company = Company.builder().id(1L).organization(com.leads.model.entity.Organization.builder().id(5L).build()).build();
         var quote = Quotation.builder().company(company).lead(Lead.builder().id(2L).build())
                 .customerPhone("971501234567").status(QuotationStatus.DRAFT).build();
         var conversation = WhatsAppConversation.builder().company(company).lead(Lead.builder().id(3L).build())
@@ -58,7 +60,7 @@ class QuotationServiceTest {
     }
 
     @Test void failedDeliveryLeavesQuotationDraft() {
-        var company = Company.builder().id(1L).build();
+        var company = Company.builder().id(1L).organization(com.leads.model.entity.Organization.builder().id(5L).build()).build();
         var lead = Lead.builder().id(2L).build();
         var quote = Quotation.builder().company(company).lead(lead).quotationNumber("QT-1-2026-1")
                 .customerPhone("971501234567").status(QuotationStatus.DRAFT).build();

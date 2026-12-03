@@ -19,6 +19,8 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class DeliverySettingsService {
     private final TenantAccess access;
+    /** Module 09 P3 (Step 7.6): the DELIVERIES plan feature combined with the company switch. */
+    private final com.leads.entitlement.EntitlementService entitlements;
     private final DeliverySettingsWriteScope writeScope;
 
     private final DeliveryFailureReasonRepository failureReasonRepo;
@@ -113,6 +115,9 @@ public class DeliverySettingsService {
                 });
 
         boolean wasEnabled = Boolean.TRUE.equals(settings.getDeliveryModuleEnabled());
+        // Module 09 P3 (Step 7.6): switching the module on needs the plan feature (switching it off never does).
+        if (!wasEnabled && Boolean.TRUE.equals(dto.getDeliveryModuleEnabled()))
+            entitlements.require(settings.getCompany().getOrganization().getId(), com.leads.entitlement.Feature.DELIVERIES);
         settings.setDeliveryModuleEnabled(dto.getDeliveryModuleEnabled() != null ? dto.getDeliveryModuleEnabled() : false);
         settings.setRequireApprovalForPostpone(dto.getRequireApprovalForPostpone() != null ? dto.getRequireApprovalForPostpone() : true);
         settings.setRequireApprovalForClose(dto.getRequireApprovalForClose() != null ? dto.getRequireApprovalForClose() : true);
@@ -144,6 +149,7 @@ public class DeliverySettingsService {
                 .id(s.getId())
                 .companyId(s.getCompany().getId())
                 .deliveryModuleEnabled(s.getDeliveryModuleEnabled())
+                .planAllowsDeliveries(entitlements.allows(s.getCompany().getOrganization().getId(), com.leads.entitlement.Feature.DELIVERIES))
                 .requireApprovalForPostpone(s.getRequireApprovalForPostpone())
                 .requireApprovalForClose(s.getRequireApprovalForClose())
                 .maxDeliveryAttempts(s.getMaxDeliveryAttempts())

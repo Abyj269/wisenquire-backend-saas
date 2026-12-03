@@ -29,6 +29,8 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class QuotationService {
     private final TenantAccess access;
+    /** Module 08 P3 (Step 7.6): the QUOTATIONS plan feature on create, update and send (reads and PDFs stay open). */
+    private final com.leads.entitlement.EntitlementService entitlements;
     private final CompanyClock companyClock;
     private final org.springframework.transaction.PlatformTransactionManager txManager;
     private final DocumentNumberService numbers;
@@ -49,6 +51,7 @@ public class QuotationService {
         access.record(com.leads.model.entity.Lead.class, req.getLeadId());
         Lead lead = leadRepo.findById(req.getLeadId())
                 .orElseThrow(() -> new IllegalArgumentException("Lead not found: " + req.getLeadId()));
+        entitlements.require(lead.getCompany().getOrganization().getId(), com.leads.entitlement.Feature.QUOTATIONS);
         User currentUser = authService.getCurrentUser();
 
         Quotation quotation = Quotation.builder()
@@ -85,6 +88,7 @@ public class QuotationService {
         User currentUser = authService.getCurrentUser();
 
         requireDraft(quotation);
+        entitlements.require(quotation.getCompany().getOrganization().getId(), com.leads.entitlement.Feature.QUOTATIONS);
         if (req.getLeadId() != null && !req.getLeadId().equals(quotation.getLead().getId())) {
             throw new IllegalArgumentException("A quotation cannot be moved to another lead.");
         }
@@ -186,6 +190,7 @@ public class QuotationService {
         record Prepared(Long conversationId, byte[] pdf, String filename, String caption) { }
         Prepared prepared = tx().execute(st -> {
             Quotation quotation = findOrThrow(id);
+            entitlements.require(quotation.getCompany().getOrganization().getId(), com.leads.entitlement.Feature.QUOTATIONS);
             User currentUser = authService.getCurrentUser();
             Long conversationId = explicitConversationId;
             if (conversationId == null) {

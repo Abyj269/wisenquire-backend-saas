@@ -36,6 +36,8 @@ public class DeliveryService {
     private final UserRepository userRepo;
     private final AuthService authService;
     private final CustomerService customerService;
+    /** Module 09 P3 (Step 7.6): the DELIVERIES plan feature on create (with the company switch). */
+    private final com.leads.entitlement.EntitlementService entitlements;
 
     @Transactional
     public DeliveryDto createDelivery(DeliveryCreateRequest req) {
@@ -45,6 +47,7 @@ public class DeliveryService {
         if (settings == null || !Boolean.TRUE.equals(settings.getDeliveryModuleEnabled())) {
             throw new IllegalArgumentException("The Delivery module is disabled for this company.");
         }
+        entitlements.require(lead.getCompany().getOrganization().getId(), com.leads.entitlement.Feature.DELIVERIES);
         if (lead.getStatus().getStageType() == StageType.LOST) {
             throw new IllegalArgumentException("A delivery cannot be scheduled on a lost lead.");
         }

@@ -108,6 +108,8 @@ public class TenantManagementService {
                 .orElseThrow(() -> new IllegalArgumentException("Organization not found: " + dto.getOrganizationId()));
 
         timezones.check(org.getId(), dto.getTimezone());
+        // Module 03 P3 (Step 7.6): plan limit on active companies (shadow mode while billing.enforce is off).
+        if (!Boolean.FALSE.equals(dto.getIsActive())) entitlements.check(org.getId(), com.leads.entitlement.Metric.COMPANIES, 1);
         Company company = Company.builder()
                 .organization(org)
                 .name(dto.getName())
@@ -144,6 +146,9 @@ public class TenantManagementService {
             company.setTimezone(dto.getTimezone());
         }
         if (dto.getIsActive() != null) {
+            // Module 03 P3: switching a company back on takes a slot again (deactivating frees it: live count).
+            if (dto.getIsActive() && !Boolean.TRUE.equals(company.getIsActive()))
+                entitlements.check(company.getOrganization().getId(), com.leads.entitlement.Metric.COMPANIES, 1);
             company.setIsActive(dto.getIsActive());
         }
         return mapCompanyToDto(companyRepo.save(company));
@@ -176,6 +181,8 @@ public class TenantManagementService {
         access.companyWide(dto.getCompanyId());
         Company company = companyRepo.findById(dto.getCompanyId())
                 .orElseThrow(() -> new IllegalArgumentException("Company not found: " + dto.getCompanyId()));
+        // Module 03 P3 (Step 7.6): plan limit on active branches of the organization.
+        if (!Boolean.FALSE.equals(dto.getIsActive())) entitlements.check(company.getOrganization().getId(), com.leads.entitlement.Metric.BRANCHES, 1);
 
         Branch branch = Branch.builder()
                 .company(company)
@@ -208,6 +215,8 @@ public class TenantManagementService {
         branch.setPhone(dto.getPhone());
         branch.setEmail(dto.getEmail());
         if (dto.getIsActive() != null) {
+            if (dto.getIsActive() && !Boolean.TRUE.equals(branch.getIsActive()))
+                entitlements.check(branch.getCompany().getOrganization().getId(), com.leads.entitlement.Metric.BRANCHES, 1);
             branch.setIsActive(dto.getIsActive());
         }
         if (dto.getIpRestrictionEnabled() != null) {
@@ -244,6 +253,9 @@ public class TenantManagementService {
         if (!access.canBranch(branch)) {
             throw new com.leads.exception.ScopeDeniedException("This record is outside your permitted scope.");
         }
+        // Module 03 P3 (Step 7.6): re-activating takes a slot again (deactivating frees it: the limit is a live count).
+        if (active && !Boolean.TRUE.equals(branch.getIsActive()))
+            entitlements.check(branch.getCompany().getOrganization().getId(), com.leads.entitlement.Metric.BRANCHES, 1);
         branch.setIsActive(active);
         return mapBranchToDto(branchRepo.save(branch));
     }
@@ -509,6 +521,9 @@ public class TenantManagementService {
         user.setPhone(req.getPhone());
         user.setIsSuperAdmin(Boolean.TRUE.equals(req.getIsSuperAdmin()) || role.getRoleLevel() == RoleLevel.SUPER_ADMIN);
         if (req.getIsActive() != null) {
+            // Module 03 P3 (Step 7.6): a user switched back on counts against the plan's user limit again.
+            if (req.getIsActive() && !Boolean.TRUE.equals(user.getIsActive()) && user.getOrganization() != null)
+                entitlements.check(user.getOrganization().getId(), com.leads.entitlement.Metric.USERS, 1);
             user.setIsActive(req.getIsActive());
         }
         if (req.getIsTrustedUser() != null) {

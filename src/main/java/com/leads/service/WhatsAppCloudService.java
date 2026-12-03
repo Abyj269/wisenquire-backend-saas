@@ -71,6 +71,8 @@ public class WhatsAppCloudService {
     private final com.leads.flags.FeatureFlags featureFlags;
     /** Module 23 P3: Meta's per-message pricing from status webhooks (wa.cost_display). */
     private final com.leads.whatsapp.cost.WhatsAppChargeCapture chargeCapture;
+    /** Module 06 P3 (Step 7.6): the monthly lead limit, checked before an automatic lead is created. */
+    private final com.leads.entitlement.EntitlementService entitlements;
 
     @Value("${whatsapp.cloud-api.verify-token:LEAD_SYSTEM_SECURE_VERIFY_TOKEN_2026}")
     private String defaultVerifyToken;
@@ -306,6 +308,14 @@ public class WhatsAppCloudService {
         if (conversation.getLead() != null && !isLeadClosed(conversation.getLead())) return;
 
         if (!Boolean.TRUE.equals(leadSettingsService.getCompanyLeadSettings(company.getId()).getWhatsappAutoCreateLeadEnabled())) {
+            return;
+        }
+        // Module 06 P3 (Step 7.6): over the plan's monthly lead limit, the webhook logs and skips; it never throws.
+        // Checked here, BEFORE the transactional create, so a refusal cannot mark the webhook's transaction rollback-only.
+        try {
+            entitlements.check(company.getOrganization().getId(), com.leads.entitlement.Metric.LEADS_PER_MONTH, 1);
+        } catch (com.leads.exception.ApiException limit) {
+            log.info("Auto lead-creation from WhatsApp skipped for conversation {}: the plan's monthly lead limit is reached", conversation.getId());
             return;
         }
 

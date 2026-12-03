@@ -27,6 +27,8 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 @Slf4j
 public class LeadService {
+    /** Module 06 P3 (Step 7.6): leads_per_month. */
+    private final com.leads.entitlement.EntitlementService entitlements;
     private final TenantAccess access;
     private final DocumentNumberService numbers;
     private final CompanyClock companyClock;
@@ -72,6 +74,8 @@ public class LeadService {
                 .orElseThrow(() -> new IllegalArgumentException("Branch not found: " + req.getBranchId()));
 
         access.sameCompany(company.getId(), branch.getCompany());
+        // Module 06 P3 (Step 7.6): the plan's monthly lead limit (shadow mode while billing.enforce is off).
+        entitlements.check(company.getOrganization().getId(), com.leads.entitlement.Metric.LEADS_PER_MONTH, 1);
         // D14 (module 06 P1): an OWN agent's new lead is theirs. No assignee = assigned to them;
         // another assignee is refused (OWN agents never assign others).
         Long ownMe = access.ownerFilter();

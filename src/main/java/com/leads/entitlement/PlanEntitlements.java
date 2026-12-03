@@ -133,6 +133,12 @@ public class PlanEntitlements implements EntitlementService {
     }
 
     @Override
+    public boolean allows(long organizationId, Feature feature) {
+        Resolved r = resolve(organizationId);
+        return r.feature(feature) || !r.enforced();
+    }
+
+    @Override
     public void check(long organizationId, Metric metric, long n) {
         Resolved r = resolve(organizationId);
         if (r.hasLimitKey(metric) && r.limit(metric) == null) return; // unlimited
@@ -206,6 +212,7 @@ public class PlanEntitlements implements EntitlementService {
                     + "WHERE c.organization_id = ? AND b.status IN ('SCHEDULED','SENDING') AND b.deleted_at IS NULL", org);
             case AD_CONNECTIONS -> count("SELECT COUNT(*) FROM ad_account_connections a JOIN companies c ON c.id = a.company_id WHERE c.organization_id = ? AND a.is_active = b'1'", org);
             case WA_BUSINESS_INITIATED_PER_DAY -> templatesToday(org);
+            case LEADS_PER_MONTH -> leadsThisMonth(org);
             default -> 0;
         };
     }
@@ -225,6 +232,33 @@ public class PlanEntitlements implements EntitlementService {
                     + "AND (m.status IS NULL OR m.status <> 'FAILED')", c.get("id"), TrialEntitlements.dayStartServer(clock.instant(), zone));
         }
         return total;
+    }
+
+    /**
+     * Module 06 P3 (Step 7.6): leads created this month, each company's month in its own timezone (D15): an
+     * Asia/Kolkata company's month starts at 00:00 IST on the 1st (22:30 server time the day before).
+     */
+    private long leadsThisMonth(long org) {
+        long total = 0;
+        for (Map<String, Object> c : jdbc.queryForList("SELECT id, timezone FROM companies WHERE organization_id = ?", org)) {
+            total += count("SELECT COUNT(*) FROM leads WHERE company_id = ? AND created_at >= ?", c.get("id"),
+                    monthStartServer(clock.instant(), zoneOf((String) c.get("timezone"))));
+        }
+        return total;
+    }
+
+    /** The first day of the current month at 00:00 in {@code zone}, as server wall-clock (what created_at stores). */
+    static java.time.LocalDateTime monthStartServer(java.time.Instant now, ZoneId zone) {
+        return now.atZone(zone).toLocalDate().withDayOfMonth(1).atStartOfDay(zone)
+                .withZoneSameInstant(CompanyClock.SERVER_ZONE).toLocalDateTime();
+    }
+
+    private static ZoneId zoneOf(String tz) {
+        try {
+            return tz == null || tz.isBlank() ? CompanyClock.SERVER_ZONE : ZoneId.of(tz);
+        } catch (Exception e) {
+            return CompanyClock.SERVER_ZONE;
+        }
     }
 
     /** The counter period: 'YYYY-MM' in the organization's timezone for monthly metrics, else 'ALL'. */

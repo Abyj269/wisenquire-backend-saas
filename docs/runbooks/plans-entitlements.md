@@ -42,11 +42,22 @@
      `usage_counters`, per calendar month in the org's first company's timezone (`'ALL'` for storage). `consume` is
      one conditional UPDATE, so concurrent calls never pass the limit.
    - **Everything else is counted live:** users, companies, branches, WhatsApp numbers, active automations, active
-     broadcasts, ad connections, and template messages today.
+     broadcasts, ad connections, template messages today, and leads created this month (`leads_per_month`, each
+     company's month in its own timezone, Step 7.6). Deactivating a user, company or branch frees its slot at once;
+     switching it back on is checked again.
 5. **Cache:** 60 s per org. Platform changes clear it on the instance that made them; other instances catch up within
    60 s.
-6. **Wiring:** checks are wired today for users, WhatsApp numbers, template sends and broadcasts (module 20). The other
-   modules are wired in Steps 7.6–7.7.
+6. **Wiring:**
+   - Module 20: users (create, invite, accept), WhatsApp numbers, template sends, broadcasts on trial.
+   - **Step 7.6 (CRM modules):** `companies` (create, re-activate), `branches` (create, re-activate), `users`
+     (re-activate), `leads_per_month` (every lead create; the WhatsApp auto-create path checks first and **skips with a
+     log line**, never failing the webhook), feature `QUOTATIONS` (create, update, send; reading and PDFs stay open),
+     feature `DELIVERIES` (create, and switching the company's module on; `GET /settings/delivery-settings` returns
+     `planAllowsDeliveries`, and the module is usable when that and the company switch are both on).
+   - Step 7.7: the messaging modules.
+   - Frontend (Step 7.6): `EntitlementsService` (`GET /me/entitlements`), `*appHasFeature`, `<app-locked-feature>`;
+     Quotations and Deliveries hide their create actions and show a locked card when the plan lacks the feature.
+   - `leads_per_month` exists on every plan as unlimited (V101): set real limits on the paid plans before Step 7.8.
 
 ## Shadow-mode report (before switching enforcement on)
 ```sql
