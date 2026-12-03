@@ -310,6 +310,10 @@
                 <configuration>
                     <!-- R20: the tests run on the server clock, like the container (not the developer's or CI's zone). -->
                     <argLine>-Duser.timezone=Asia/Dubai</argLine>
+                    <!-- Step 7.8: `-Dit.billingEnforce=true` runs the isolation matrix with plan enforcement on (default off). -->
+                    <systemPropertyVariables>
+                        <it.billingEnforce>${it.billingEnforce}</it.billingEnforce>
+                    </systemPropertyVariables>
                 </configuration>
                 <executions>
                     <execution>

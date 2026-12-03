@@ -156,3 +156,12 @@ with Meta's pricing (one charge per wamid, the number's own organization, the es
 another organization's admin refused, the alert email (once), and actual costs read from the mock's pricing analytics
 (`meta-mock/mappings/63-pricing-analytics.json`, accounts named `stg-cost-*`). On exit the flags, the test rate and the
 schedules go back to normal. Details: `docs/runbooks/whatsapp-costs.md`.
+
+## Plan enforcement e2e (Step 7.8)
+`bash scripts/e2e-entitlements.sh` assigns plans to the synthetic tenants (`scripts/enforce-staging.sh`), runs the probes
+in shadow mode and then with `billing.enforce` on, and reports unexpected blocks, missed blocks and wrong codes (expected
+from each tenant's `/me/entitlements`). It leaves enforcement on for the planned tenants: `bash scripts/enforce-staging.sh --off`
+removes it. With enforcement on, t01 (GROWTH) is over its user, branch and WhatsApp-number limits, so e2e scripts that add
+those for t01 (invite, WhatsApp BYO, costs) are refused by design: run them with `--off`, or pass a LEGACY tenant's admin
+(e.g. `org.admin@t04.staging.test`). Details: `docs/runbooks/plans-entitlements.md`.
+

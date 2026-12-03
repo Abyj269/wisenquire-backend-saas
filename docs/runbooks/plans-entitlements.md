@@ -85,6 +85,18 @@ FROM entitlement_shadow_events WHERE at > NOW() - INTERVAL 30 DAY GROUP BY entit
 - **Before switching on for an existing client:** move them off LEGACY onto a real plan, or keep LEGACY (it never
   blocks).
 
+## Staging enforcement check (Step 7.8)
+- `bash scripts/enforce-staging.sh` (from `deploy/staging`) puts synthetic tenants on real plans (t01 GROWTH INR, first AED
+  tenant STARTER, first other INR tenant STARTER, next BUSINESS; the rest stay LEGACY as controls) and turns
+  `billing.enforce` and `errors.ui_handler` on for them only. `--off` undoes it (subscriptions marked `gateway = 'staging-enforce'`).
+- `bash scripts/e2e-entitlements.sh` runs the probes twice: shadow mode (everything must go through; would-be blocks
+  recorded) and enforced (each write must be refused exactly when the tenant's `/me/entitlements` says so, with
+  `ENTITLEMENT_LIMIT` 409 or `FEATURE_NOT_IN_PLAN` 403; reads must keep working). Report: unexpected blocks, missed
+  blocks, wrong codes. Use a fresh `reset.sh --ci` for a clean run (the probes create data).
+- Integration tests: `mvn verify -Dit.billingEnforce=true` runs the isolation matrix with enforcement on for every org
+  (the matrix orgs are LEGACY, so every row must stay the same).
+- Production defaults are not touched by any of this.
+
 ## Platform endpoints (`/platform/**`)
 
 | Endpoint | Who | What |

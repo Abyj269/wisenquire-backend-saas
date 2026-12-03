@@ -55,7 +55,12 @@ class IsolationMatrixIT extends AbstractIntegrationTest {
         long platformId = jdbc.queryForObject("SELECT id FROM platform_users WHERE email = ?", Long.class, email);
         platformToken = platformTokens.issue(platformId, email, java.util.EnumSet.of(com.leads.platform.PlatformRole.PLATFORM_ADMIN), 0);
         legacySuperToken = fixture.inTx(() -> jwt.generateToken(em.find(com.leads.model.entity.User.class, fixture.legacySuperAdmin())));
+        // Step 7.8: -Dit.billingEnforce=true runs the whole matrix with plan enforcement ON for every organization. The
+        // matrix orgs are on LEGACY (unlimited), so every row must stay the same: enforcement never blocks normal traffic.
+        if (BILLING_ENFORCE_RUN) flags.setDefault(com.leads.flags.FeatureFlag.BILLING_ENFORCE, true);
     }
+
+    static final boolean BILLING_ENFORCE_RUN = Boolean.getBoolean("it.billingEnforce");
 
     static Stream<Row> rows() { return Matrix.rows().stream(); }
 
@@ -99,6 +104,7 @@ class IsolationMatrixIT extends AbstractIntegrationTest {
     void matrixFlagsOff() {
         Matrix.flagsOff(flags, fixture);
         flags.setDefault(com.leads.flags.FeatureFlag.PLATFORM_REALM, false);
+        if (BILLING_ENFORCE_RUN) flags.setDefault(com.leads.flags.FeatureFlag.BILLING_ENFORCE, false);
     }
 
     @AfterAll
