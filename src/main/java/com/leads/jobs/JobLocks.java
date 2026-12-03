@@ -18,6 +18,8 @@ public final class JobLocks {
     public static final String WHATSAPP_TOKEN_HEALTH = "whatsapp-token-health";
     public static final String WHATSAPP_COST_ACTUALS = "whatsapp-cost-actuals";
     public static final String WHATSAPP_COST_ALERTS = "whatsapp-cost-alerts";
+    public static final String BILLING_MONTHLY_INVOICES = "billing-monthly-invoices";
+    public static final String BILLING_REMINDERS = "billing-reminders";
 
     private JobLocks() { }
 }

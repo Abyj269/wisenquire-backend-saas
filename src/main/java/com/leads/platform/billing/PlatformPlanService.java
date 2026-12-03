@@ -41,7 +41,9 @@ public class PlatformPlanService {
 
     public record PriceChange(String currency, BigDecimal priceMonthly, BigDecimal priceYearly, LocalDateTime validFrom) { }
 
-    public record SubscriptionChange(String planCode, String status, LocalDateTime periodEnd, String currency, String reason) { }
+    /** Step 7.2 part B: billingCycle (MONTHLY|YEARLY) and nextInvoiceOn (the monthly job's next date; null = not invoiced) are optional. */
+    public record SubscriptionChange(String planCode, String status, LocalDateTime periodEnd, String currency, String reason, String billingCycle,
+                                     java.time.LocalDate nextInvoiceOn) { }
 
     private static ApiException validation(String m) { return new ApiException(ErrorCode.VALIDATION_FAILED, m); }
 
@@ -197,12 +199,18 @@ public class PlatformPlanService {
         String reason = c.reason() == null ? "" : c.reason().trim();
         if (reason.length() < 3 || reason.length() > 255) throw validation("Give a reason of 3 to 255 characters.");
         Map<String, Object> before = subscriptions.current(orgId);
+        String cycle = c.billingCycle() == null ? null : c.billingCycle().trim().toUpperCase(Locale.ROOT);
+        if (cycle != null && !cycle.equals("MONTHLY") && !cycle.equals("YEARLY")) throw validation("billingCycle must be MONTHLY or YEARLY.");
         subscriptions.assign(orgId, c.planCode(), c.status(), c.periodEnd(), c.currency());
+        if (cycle != null) jdbc.update("UPDATE subscriptions SET billing_cycle = ? WHERE organization_id = ?", cycle, orgId);
+        if (c.nextInvoiceOn() != null) jdbc.update("UPDATE subscriptions SET next_invoice_on = ? WHERE organization_id = ?", c.nextInvoiceOn(), orgId);
         Map<String, Object> d = new LinkedHashMap<>();
         d.put("from", before.get("planCode"));
         d.put("to", c.planCode().trim().toUpperCase(Locale.ROOT));
         d.put("status", c.status());
         d.put("reason", reason);
+        if (cycle != null) d.put("billingCycle", cycle);
+        if (c.nextInvoiceOn() != null) d.put("nextInvoiceOn", c.nextInvoiceOn().toString());
         audit.record(orgId, me.id(), "PUT /platform/tenants/{id}/subscription", "subscription", orgId, d);
         return subscriptions.current(orgId);
     }

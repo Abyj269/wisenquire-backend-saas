@@ -121,6 +121,8 @@ public class SecurityConfig {
                                 // Step 6.2: bounce/complaint notices, authenticated by their HMAC signature.
                                 "/email/webhook/bounce", "/api/v1/email/webhook/bounce",
                                 "/whatsapp/webhook", "/api/v1/whatsapp/webhook",
+                                // Step 7.2 part B: payment-gateway webhooks, authenticated by the gateway's signature.
+                                "/billing/webhook/*", "/api/v1/billing/webhook/*",
                                 // Liveness/readiness probes (Actuator). Only "health" is exposed by
                                 // default (application.yml), and it shows no details.
                                 "/actuator/health", "/actuator/health/**",

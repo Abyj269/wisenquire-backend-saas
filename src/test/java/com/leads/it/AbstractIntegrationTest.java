@@ -29,7 +29,7 @@ import org.testcontainers.utility.DockerImageName;
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("it")
-@Import(TenantFixture.class)
+@Import({TenantFixture.class, com.leads.it.fixture.TestPaymentGateway.class})
 public abstract class AbstractIntegrationTest {
 
     @SuppressWarnings("resource")

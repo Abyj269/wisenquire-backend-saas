@@ -1,0 +1,6 @@
+[(${productName})]: invoice payment reminder
+
+Invoice [(${invoiceNumber})] for [(${organizationName})] ([(${amount})]) [(${status})] on [(${dueDate})].
+If you have already paid, please ignore this message.
+View it here:
+[(${link})]

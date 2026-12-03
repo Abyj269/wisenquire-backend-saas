@@ -2,6 +2,10 @@ package com.leads.platform.billing;
 
 import com.leads.billing.BillingService;
 import com.leads.billing.InvoicePdfService;
+import com.leads.billing.einvoice.EInvoiceService;
+import com.leads.billing.jobs.BillingReminderJob;
+import com.leads.billing.jobs.MonthlyInvoiceJob;
+import com.leads.billing.payment.PaymentService;
 import com.leads.platform.PlatformAudit;
 import com.leads.platform.PlatformTokens;
 import io.swagger.v3.oas.annotations.Operation;
@@ -34,6 +38,10 @@ public class PlatformBillingController {
     private final BillingService billing;
     private final InvoicePdfService pdfs;
     private final PlatformAudit audit;
+    private final PaymentService payments;
+    private final EInvoiceService einvoice;
+    private final MonthlyInvoiceJob monthly;
+    private final BillingReminderJob reminders;
 
     // ---- issuing entities
     @GetMapping("/issuing-entities")
@@ -121,7 +129,13 @@ public class PlatformBillingController {
             + "series' last document). Decides the tax, snapshots it per line and takes the next gap-free number. Needs flag billing.invoicing. Audited.")
     public ResponseEntity<Map<String, Object>> issue(@AuthenticationPrincipal PlatformTokens.Principal me, @PathVariable long id,
                                                      @RequestBody(required = false) BillingService.IssueRequest body) {
-        return ResponseEntity.ok(billing.issue(me, id, body));
+        Map<String, Object> issued = billing.issue(me, id, body);
+        // Committed above; e-invoicing (an external call once a real provider exists) runs with no transaction open.
+        Map<String, Object> e = einvoice.afterIssue(id);
+        if (e == null) return ResponseEntity.ok(issued);
+        Map<String, Object> out = new java.util.LinkedHashMap<>(issued);
+        out.put("einvoice", e);
+        return ResponseEntity.ok(out);
     }
 
     @PostMapping("/invoices/{id}/void")
@@ -171,5 +185,53 @@ public class PlatformBillingController {
     private static ResponseEntity<byte[]> pdf(byte[] body, String filename) {
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF)
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"").body(body);
+    }
+
+    // ---- payments (Step 7.2 part B)
+    @PostMapping("/invoices/{id}/payments")
+    @PreAuthorize(FINANCE)
+    @Operation(summary = "Record a payment (manual: bank transfer)", description = "Body {amount, currency, reference, paidOn?, note?}. Same currency, never "
+            + "more than is owed, one per reference; the invoice becomes PAID when nothing is left, and an organization in PAST_DUE with no other overdue "
+            + "invoice goes back to ACTIVE. Audited.")
+    public ResponseEntity<Map<String, Object>> recordPayment(@AuthenticationPrincipal PlatformTokens.Principal me, @PathVariable long id,
+                                                             @RequestBody(required = false) PaymentService.ManualPayment body) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(payments.recordManual(me.id(), id, body));
+    }
+
+    @GetMapping("/invoices/{id}/payments")
+    @PreAuthorize(FINANCE)
+    @Operation(summary = "Payments of an invoice")
+    public ResponseEntity<List<Map<String, Object>>> payments(@PathVariable long id) { return ResponseEntity.ok(payments.payments(id)); }
+
+    @GetMapping("/payment-events")
+    @PreAuthorize(FINANCE)
+    @Operation(summary = "Payment-gateway webhook events", description = "Newest first (payloads left out); ?organizationId, ?limit (max 500).")
+    public ResponseEntity<List<Map<String, Object>>> paymentEvents(@RequestParam(required = false) Long organizationId, @RequestParam(required = false) Integer limit) {
+        return ResponseEntity.ok(payments.events(organizationId, limit));
+    }
+
+    // ---- jobs, run now (staging checks; the scheduled runs are the normal path)
+    public record JobRun(Long organizationId, Boolean issue) { }
+
+    @PostMapping("/jobs/monthly-invoices/run")
+    @PreAuthorize(FINANCE)
+    @Operation(summary = "Run the monthly invoice job now", description = "Body {organizationId?, issue? (default false: drafts)}. Safe to repeat: a period "
+            + "is invoiced once. Audited.")
+    public ResponseEntity<MonthlyInvoiceJob.Result> runMonthly(@AuthenticationPrincipal PlatformTokens.Principal me, @RequestBody(required = false) JobRun body) {
+        Long org = body == null ? null : body.organizationId();
+        MonthlyInvoiceJob.Result r = monthly.runOnce(org == null ? null : List.of(org), body != null && Boolean.TRUE.equals(body.issue()));
+        audit.record(org, me.id(), "POST /platform/billing/jobs/monthly-invoices/run", "billing-job", "monthly-invoices",
+                Map.of("drafts", r.drafts(), "issued", r.issued(), "skipped", r.skipped(), "failed", r.failed()));
+        return ResponseEntity.ok(r);
+    }
+
+    @PostMapping("/jobs/reminders/run")
+    @PreAuthorize(FINANCE)
+    @Operation(summary = "Run the reminder and dunning job now", description = "Body {organizationId?}. Each reminder step is sent once per invoice. Audited.")
+    public ResponseEntity<BillingReminderJob.Result> runReminders(@AuthenticationPrincipal PlatformTokens.Principal me, @RequestBody(required = false) JobRun body) {
+        Long org = body == null ? null : body.organizationId();
+        BillingReminderJob.Result r = reminders.runOnce(org == null ? null : List.of(org));
+        audit.record(org, me.id(), "POST /platform/billing/jobs/reminders/run", "billing-job", "reminders", Map.of("reminders", r.reminders(), "pastDue", r.pastDue()));
+        return ResponseEntity.ok(r);
     }
 }

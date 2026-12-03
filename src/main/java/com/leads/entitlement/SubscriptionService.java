@@ -54,7 +54,12 @@ public class SubscriptionService {
         out.put("status", r.subscriptionStatus());
         out.put("trialEndsAt", r.trialEndsAt());
         out.put("enforced", r.enforced());
-        out.put("explicit", !jdbc.queryForList("SELECT id FROM subscriptions WHERE organization_id = ?", organizationId).isEmpty());
+        List<Map<String, Object>> row = jdbc.queryForList("SELECT billing_cycle, next_invoice_on FROM subscriptions WHERE organization_id = ?", organizationId);
+        out.put("explicit", !row.isEmpty());
+        if (!row.isEmpty()) {
+            out.put("billingCycle", row.get(0).get("billing_cycle"));
+            out.put("nextInvoiceOn", row.get(0).get("next_invoice_on"));
+        }
         return out;
     }
 }

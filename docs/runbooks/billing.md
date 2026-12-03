@@ -1,8 +1,8 @@
 # Runbook: billing — issuing entities, GST / VAT, invoices, credit notes (module 22 P3, Step 7.2 part A)
 
 Who issues invoices (issuing entities), to whom (billing profiles), with which tax (data-driven rules), numbered
-gap-free per entity and period, corrected only by credit notes. Payments, the monthly invoice job, reminders and
-e-invoicing are Step 7.2 part B; the billing screens are Step 7.3.
+gap-free per entity and period, corrected only by credit notes; payments, the monthly invoice job, reminders, dunning
+and the e-invoicing port (Step 7.2 part B). The billing screens are Step 7.3.
 
 > **Everything tax-related is DRAFT.** The two seeded issuing entities are PLACEHOLDERS (owner decision 2026-12-03),
 > the tax rules (GST 18%, export with/without LUT, UAE international) and the SAC code `998314` are assumptions, and the
@@ -48,12 +48,50 @@ e-invoicing are Step 7.2 part B; the billing screens are Step 7.3.
 - PDFs: GST Tax Invoice (India) and UAE Tax Invoice layouts, INR with lakh grouping, amount in words. A placeholder
   entity's documents carry the watermark "DRAFT - placeholder issuer, not a valid tax invoice".
 
+## Payments (part B)
+- **Manual (bank transfer):** `POST /platform/billing/invoices/{id}/payments` {amount, currency, reference, paidOn?, note?}.
+  Same currency as the invoice, never more than is owed (gross - credited - paid), one payment per reference. A part
+  payment keeps the invoice ISSUED; the last one makes it PAID. Audited. A paid (or part-paid) invoice cannot be voided:
+  issue a credit note.
+- **Gateways:** `POST /billing/webhook/{provider}` (public; the provider's signature over the raw body; 256 KB max).
+  Stored once in `payment_events` (provider + event id): a replay answers `REPLAY` and changes nothing. The invoice is
+  found from the reference WiseNquire gave the gateway (`inv_<invoice id>`, or a unique invoice number), never from
+  the tenant fields of the body. A wrong amount / currency or unknown invoice is kept with its `error` (200, so the
+  gateway stops retrying): check `GET /platform/billing/payment-events`. No real adapter exists yet (Razorpay /
+  Cashfree for INR, Telr / PayTabs / Network International for AED come later); `manual` has no webhook (404).
+- **Status (D6):** when an organization in PAST_DUE has no overdue invoice left, it and its subscription return to
+  ACTIVE at once. A failed gateway payment moves ACTIVE -> PAST_DUE only with flag `billing.dunning`.
+
+## Monthly invoices and reminders (part B)
+- FINANCE starts billing a tenant with `PUT /platform/tenants/{id}/subscription` {planCode, status: ACTIVE, currency,
+  billingCycle: MONTHLY|YEARLY, nextInvoiceOn, reason}. While `nextInvoiceOn` is empty nothing is invoiced; TRIAL and
+  LEGACY (every existing client) never are.
+- Job `billing-monthly-invoices` (daily 02:00 India time): when `nextInvoiceOn` has come (issuing entity's timezone)
+  and the org has `billing.invoicing`, one invoice per period with the plan price in the entity's currency (missed
+  periods are caught up, at most 12 per run), then `nextInvoiceOn` moves on. A period is never invoiced twice.
+  Default: **drafts** for FINANCE to check and issue; `billing.monthly.auto-issue=true` issues them and emails
+  INVOICE_ISSUED. A plan without a price in that currency is skipped (log `[BILLING MONTHLY]`).
+- Job `billing-reminders` (daily 09:00 India time): reminder email (INVOICE_REMINDER to the billing email, else the owner
+  / org admins) 3 days before the due date, on it, and 3 and 7 days after; each step once per invoice, only the latest
+  step if days were missed. With `billing.dunning`, 1 day after the due date the org goes ACTIVE -> PAST_DUE; the
+  module 03 lifecycle job then emails PAYMENT_FAILED, makes it read-only after 7 days and SUSPENDED after 21.
+- Run now (staging): `POST /platform/billing/jobs/monthly-invoices/run` {organizationId?, issue?} and
+  `POST /platform/billing/jobs/reminders/run` {organizationId?}. Audited.
+
+## E-invoicing (part B, India)
+- Only with flag `billing.einvoice` on for the org AND `einvoiceEnabled: true` on the issuing entity. After the issue
+  has committed, the provider registers the invoice (no transaction open); the result is in `einvoice_records` and in
+  the issue response (`einvoice`). The only provider is a no-op (status SKIPPED): the IRP / GSP integration is built
+  only if the CA confirms e-invoicing applies (aggregate turnover above Rs 5 crore in any year since FY 2017-18).
+
 ## Open items
 - **Tenant purge deletes invoices.** `TenantPurge` removes every row of an organization, which now includes its
   invoices and credit notes; GST and UAE VAT require keeping them for years. Purge runs in DRY_RUN mode today
   (`TENANT_PURGE_MODE`); decide the retention rule before enabling it.
-- Part B: payment gateway port and manual "mark paid", webhook with `payment_events`, monthly invoice job, reminders,
-  the e-invoicing port (NoOp).
+- A real payment gateway adapter (owner chooses; 5-8 days each) and a real e-invoicing provider (only if it applies).
+- Before `billing.dunning` goes on: agree the timing (PAST_DUE 1 day after the due date, read-only 7 days later,
+  suspended after 21) with the owner.
 
 ## Rollback
-Turn `billing.invoicing` off: no new numbers. Issued documents are never deleted; corrections are credit notes.
+Turn `billing.invoicing` off: no new numbers (the monthly job then skips the org). `billing.dunning` off: no automatic
+status change. `billing.monthly.enabled=false` / `billing.reminders.enabled=false` stop the jobs. Issued documents are never deleted; corrections are credit notes.

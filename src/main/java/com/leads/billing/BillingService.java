@@ -57,7 +57,7 @@ public class BillingService {
     public record EntityChange(String code, String country, String legalName, String addressLines, String city, String postalCode, String taxId,
                                String stateCode, String defaultCurrency, String timezone, String invoiceSeriesPrefix, String creditNoteSeriesPrefix,
                                String numberingPeriod, Integer numberDigits, String lutReference, LocalDate lutValidFrom, LocalDate lutValidTo,
-                               Boolean placeholder, Boolean active) { }
+                               Boolean placeholder, Boolean active, Boolean einvoiceEnabled) { }
 
     @Transactional(readOnly = true)
     public List<Map<String, Object>> entities() {
@@ -93,22 +93,22 @@ public class BillingService {
         Object[] values = {c.code() == null ? null : c.code().trim(), country, c.legalName().trim(), c.addressLines().trim(), c.city(), c.postalCode(),
                 "IN".equals(country) ? "GSTIN" : "TRN", taxId, "IN".equals(country) ? c.stateCode() : null, currency, c.timezone(),
                 c.invoiceSeriesPrefix(), c.creditNoteSeriesPrefix(), period.name(), digits, c.lutReference(), c.lutValidFrom(), c.lutValidTo(),
-                Boolean.TRUE.equals(c.placeholder()), c.active() == null || c.active()};
+                Boolean.TRUE.equals(c.placeholder()), c.active() == null || c.active(), "IN".equals(country) && Boolean.TRUE.equals(c.einvoiceEnabled())};
         long saved;
         if (id == null) {
             if (values[0] == null || ((String) values[0]).isBlank()) throw validation("code is required.");
             jdbc.update("INSERT INTO issuing_entities (code, country, legal_name, address_lines, city, postal_code, tax_id_type, tax_id, state_code, "
                     + "default_currency, timezone, invoice_series_prefix, credit_note_series_prefix, numbering_period, number_digits, lut_reference, "
-                    + "lut_valid_from, lut_valid_to, placeholder, active) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", values);
+                    + "lut_valid_from, lut_valid_to, placeholder, active, einvoice_enabled) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", values);
             saved = jdbc.queryForObject("SELECT id FROM issuing_entities WHERE code = ?", Long.class, values[0]);
         } else {
             if (jdbc.queryForList("SELECT id FROM issuing_entities WHERE id = ?", id).isEmpty()) throw new ApiException(ErrorCode.NOT_FOUND, "Issuing entity not found.");
             jdbc.update("UPDATE issuing_entities SET country = ?, legal_name = ?, address_lines = ?, city = ?, postal_code = ?, tax_id_type = ?, tax_id = ?, "
                     + "state_code = ?, default_currency = ?, timezone = ?, invoice_series_prefix = ?, credit_note_series_prefix = ?, numbering_period = ?, "
-                    + "number_digits = ?, lut_reference = ?, lut_valid_from = ?, lut_valid_to = ?, placeholder = ?, active = ?, updated_at = ? WHERE id = ?",
+                    + "number_digits = ?, lut_reference = ?, lut_valid_from = ?, lut_valid_to = ?, placeholder = ?, active = ?, einvoice_enabled = ?, updated_at = ? WHERE id = ?",
                     country, values[2], values[3], values[4], values[5], values[6], taxId, values[8], currency, c.timezone(), c.invoiceSeriesPrefix(),
                     c.creditNoteSeriesPrefix(), period.name(), digits, c.lutReference(), c.lutValidFrom(), c.lutValidTo(), values[18], values[19],
-                    java.time.LocalDateTime.now(clock), id);
+                    values[20], java.time.LocalDateTime.now(clock), id);
             saved = id;
         }
         audit.record(null, me.id(), id == null ? "POST /platform/billing/issuing-entities" : "PUT /platform/billing/issuing-entities/{id}",
@@ -238,14 +238,25 @@ public class BillingService {
 
     @Transactional
     public Map<String, Object> createDraft(PlatformTokens.Principal me, DraftRequest r) {
+        return createDraft(me.id(), r, null);
+    }
+
+    /** A subscription period an invoice covers (the monthly job); unique per subscription, so a period is invoiced once. */
+    public record Period(long subscriptionId, LocalDate start, LocalDate end) { }
+
+    /** {@code actor} null = the monthly invoice job (no platform user; recorded in the job log instead of the audit). */
+    @Transactional
+    public Map<String, Object> createDraft(Long actor, DraftRequest r, Period period) {
         if (r == null || r.organizationId() == null) throw validation("organizationId is required.");
         if (r.lines() == null || r.lines().isEmpty() || r.lines().size() > 100) throw validation("Give 1 to 100 lines.");
         Map<String, Object> profile = profile(r.organizationId());
         Map<String, Object> entity = jdbc.queryForMap("SELECT * FROM issuing_entities WHERE id = ?", profile.get("issuing_entity_id"));
         String currency = (String) entity.get("default_currency");
         if (r.dueDays() != null && (r.dueDays() < 0 || r.dueDays() > 90)) throw validation("dueDays must be 0 to 90.");
-        long id = insert("INSERT INTO invoices (organization_id, issuing_entity_id, status, currency, due_days, created_by) VALUES (?, ?, 'DRAFT', ?, ?, ?)",
-                r.organizationId(), entity.get("id"), currency, r.dueDays() == null ? 7 : r.dueDays(), me.id());
+        long id = insert("INSERT INTO invoices (organization_id, issuing_entity_id, status, currency, due_days, created_by, subscription_id, "
+                        + "billing_period_start, billing_period_end) VALUES (?, ?, 'DRAFT', ?, ?, ?, ?, ?, ?)",
+                r.organizationId(), entity.get("id"), currency, r.dueDays() == null ? 7 : r.dueDays(), actor,
+                period == null ? null : period.subscriptionId(), period == null ? null : period.start(), period == null ? null : period.end());
         int no = 1;
         BigDecimal netTotal = BigDecimal.ZERO.setScale(2);
         for (LineRequest l : r.lines()) {
@@ -262,7 +273,7 @@ public class BillingService {
             netTotal = netTotal.add(net);
         }
         jdbc.update("UPDATE invoices SET net_total = ?, gross_total = ? WHERE id = ?", netTotal, netTotal, id);
-        audit.record(r.organizationId(), me.id(), "POST /platform/billing/invoices", "invoice", id, Map.of("lines", r.lines().size(), "net", netTotal));
+        if (actor != null) audit.record(r.organizationId(), actor, "POST /platform/billing/invoices", "invoice", id, Map.of("lines", r.lines().size(), "net", netTotal));
         return invoice(id);
     }
 
@@ -272,6 +283,12 @@ public class BillingService {
      */
     @Transactional
     public Map<String, Object> issue(PlatformTokens.Principal me, long invoiceId, IssueRequest req) {
+        return issue(me.id(), invoiceId, req);
+    }
+
+    /** {@code actor} null = the monthly invoice job. */
+    @Transactional
+    public Map<String, Object> issue(Long actor, long invoiceId, IssueRequest req) {
         Map<String, Object> inv = lockInvoice(invoiceId);
         long org = ((Number) inv.get("organization_id")).longValue();
         requireInvoicing(org);
@@ -313,7 +330,7 @@ public class BillingService {
                 d.placeOfSupplyState(), d.supplyType(), d.rule().id(), d.rule().reverseCharge(), d.lutApplied() ? entity.get("lut_reference") : null,
                 d.rule().invoiceNote() == null ? null : d.rule().invoiceNote() + (d.lutApplied() ? " (LUT " + entity.get("lut_reference") + ")" : ""),
                 net, tax, net.add(tax), java.time.LocalDateTime.now(clock), invoiceId);
-        audit.record(org, me.id(), "POST /platform/billing/invoices/{id}/issue", "invoice", invoiceId,
+        if (actor != null) audit.record(org, actor, "POST /platform/billing/invoices/{id}/issue", "invoice", invoiceId,
                 Map.of("number", number[0], "supplyType", d.supplyType(), "gross", net.add(tax)));
         return invoice(invoiceId);
     }
@@ -324,6 +341,7 @@ public class BillingService {
         if (reason == null || reason.trim().length() < 3 || reason.length() > 255) throw validation("Give a reason of 3 to 255 characters.");
         if (!"ISSUED".equals(inv.get("status"))) throw new ApiException(ErrorCode.CONFLICT, "Only an issued, unpaid invoice can be voided.");
         if (((BigDecimal) inv.get("credited_total")).signum() > 0) throw new ApiException(ErrorCode.CONFLICT, "An invoice with credit notes cannot be voided.");
+        if (((BigDecimal) inv.get("paid_total")).signum() > 0) throw new ApiException(ErrorCode.CONFLICT, "An invoice with payments cannot be voided; issue a credit note.");
         jdbc.update("UPDATE invoices SET status = 'VOID', void_reason = ?, voided_at = ?, updated_at = ? WHERE id = ?", reason.trim(),
                 java.time.LocalDateTime.now(clock), java.time.LocalDateTime.now(clock), invoiceId);
         audit.record(((Number) inv.get("organization_id")).longValue(), me.id(), "POST /platform/billing/invoices/{id}/void", "invoice", invoiceId,
@@ -407,6 +425,8 @@ public class BillingService {
         Map<String, Object> out = new LinkedHashMap<>(inv.get(0));
         out.put("lines", jdbc.queryForList("SELECT * FROM invoice_lines WHERE invoice_id = ? ORDER BY line_no", id));
         out.put("creditNotes", jdbc.queryForList("SELECT id, number, issue_date, gross_total, reason FROM credit_notes WHERE original_invoice_id = ? ORDER BY id", id));
+        out.put("payments", jdbc.queryForList("SELECT id, provider, reference, amount, currency, paid_on, created_at FROM invoice_payments WHERE invoice_id = ? ORDER BY id", id));
+        out.put("balanceDue", balanceDue(inv.get(0)));
         return out;
     }
 
@@ -421,7 +441,7 @@ public class BillingService {
     /** {@code org} null = every organization (platform); {@code issuedOnly}: the tenant never sees drafts. */
     public List<Map<String, Object>> invoices(Long org, String status, boolean issuedOnly) {
         StringBuilder sql = new StringBuilder("SELECT id, organization_id, number, status, issue_date, due_date, currency, net_total, tax_total, gross_total, "
-                + "credited_total, supply_type, paid_at FROM invoices WHERE 1 = 1");
+                + "credited_total, paid_total, supply_type, paid_at, billing_period_start, billing_period_end FROM invoices WHERE 1 = 1");
         List<Object> args = new ArrayList<>();
         if (org != null) { sql.append(" AND organization_id = ?"); args.add(org); }
         if (issuedOnly) sql.append(" AND status <> 'DRAFT'");
@@ -439,6 +459,13 @@ public class BillingService {
     }
 
     // ================================================================= helpers
+
+    /** What is still owed: gross - credited - paid (never below 0); 0 for drafts and void invoices. */
+    public static BigDecimal balanceDue(Map<String, Object> inv) {
+        if (!Set.of("ISSUED", "PAID").contains((String) inv.get("status"))) return BigDecimal.ZERO.setScale(2);
+        BigDecimal left = ((BigDecimal) inv.get("gross_total")).subtract((BigDecimal) inv.get("credited_total")).subtract((BigDecimal) inv.get("paid_total"));
+        return left.signum() < 0 ? BigDecimal.ZERO.setScale(2) : left;
+    }
 
     /** {number, periodKey, value}: the next number of the series, locked for the rest of the transaction. Gap-free and in date order. */
     String[] nextNumber(Map<String, Object> entity, String series, LocalDate issueDate) {
