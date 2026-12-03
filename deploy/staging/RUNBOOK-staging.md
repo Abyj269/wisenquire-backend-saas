@@ -165,3 +165,12 @@ removes it. With enforcement on, t01 (GROWTH) is over its user, branch and Whats
 those for t01 (invite, WhatsApp BYO, costs) are refused by design: run them with `--off`, or pass a LEGACY tenant's admin
 (e.g. `org.admin@t04.staging.test`). Details: `docs/runbooks/plans-entitlements.md`.
 
+
+## Billing e2e (Step 7.3)
+`bash scripts/e2e-billing.sh [org-admin-email]` (default t04) checks that a manual "mark paid" flips PAST_DUE to ACTIVE
+through the public entry point. It turns `platform.realm` on, creates the FINANCE platform user
+`e2e.finance@platform.staging.test` (password = `SEED_USER_PASSWORD`), switches `billing.invoicing` on for the tenant, sets
+its billing profile (India, state 29), issues an invoice from the placeholder entity IN-MAIN, puts the tenant in
+PAST_DUE, checks the tenant sees the invoice, its PDF and the plans page, records the bank transfer, and expects the
+invoice PAID and the tenant ACTIVE. Flags and status are restored at the end; the issued invoice stays (numbers are never
+reused). Details: `docs/runbooks/billing.md`.

@@ -37,6 +37,15 @@ public class TenantBillingController {
         return ResponseEntity.ok(billing.saveProfile(organizationId, body));
     }
 
+    @GetMapping("/plans")
+    @PreAuthorize(READ)
+    @Operation(summary = "Plans and the current subscription", description = "The current plan, status, billing cycle, next invoice date and open "
+            + "balance; the published plans with prices in the organization's billing currency (INR or AED, before GST / VAT), their entitlements and "
+            + "the limits that block moving to each (current use above the plan's limit). Plan changes are made by the platform.")
+    public ResponseEntity<Map<String, Object>> plans(@RequestParam Long organizationId) {
+        return ResponseEntity.ok(billing.plans(organizationId));
+    }
+
     @GetMapping("/invoices")
     @PreAuthorize(READ)
     @Operation(summary = "Invoices", description = "Issued, paid and void invoices of the organization (never drafts), newest first.")

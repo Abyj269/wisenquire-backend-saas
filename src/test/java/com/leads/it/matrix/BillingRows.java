@@ -27,6 +27,8 @@ final class BillingRows {
                 EndpointSpec.of("PUT /billing/profile", ORG, (f, s, p) -> withJson(put("/billing/profile").param("organizationId", str(f.org(s.org()))),
                                 json("legalName", "IT Billing " + s.org(), "country", "IN", "stateCode", "29", "address", "IT street")))
                         .onlyFor(Persona.ORG_ADMIN).deniedFor(OTHERS),
+                EndpointSpec.of("GET /billing/plans", ORG, (f, s, p) -> get("/billing/plans").param("organizationId", str(f.org(s.org()))))
+                        .onlyFor(Persona.ORG_ADMIN).deniedFor(OTHERS),
                 EndpointSpec.of("GET /billing/invoices", ORG, (f, s, p) -> get("/billing/invoices").param("organizationId", str(f.org(s.org()))))
                         .onlyFor(Persona.ORG_ADMIN).deniedFor(OTHERS),
                 EndpointSpec.of("GET /billing/invoices/{id}/pdf", ORG, (f, s, p) -> get("/billing/invoices/{id}/pdf", f.billingDocuments(s.org())[0]))

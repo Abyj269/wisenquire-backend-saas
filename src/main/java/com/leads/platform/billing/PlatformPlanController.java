@@ -33,6 +33,15 @@ public class PlatformPlanController {
         return ResponseEntity.ok(plans.plans());
     }
 
+    @PutMapping("/plans/{code}")
+    @PreAuthorize(WRITE)
+    @Operation(summary = "Change a plan", description = "Body {name?, draft?, isPublic?, sortOrder?}. A plan that is public and not draft is shown to "
+            + "tenants (GET /billing/plans). TRIAL and LEGACY: name and order only. Audited.")
+    public ResponseEntity<Map<String, Object>> updatePlan(@AuthenticationPrincipal PlatformTokens.Principal me, @PathVariable String code,
+                                                          @RequestBody(required = false) PlatformPlanService.PlanChange body) {
+        return ResponseEntity.ok(plans.updatePlan(me, code, body));
+    }
+
     @PutMapping("/plans/{code}/entitlements/{key}")
     @PreAuthorize(WRITE)
     @Operation(summary = "Change one entitlement of a plan", description = "Feature: {enabled}. Limit: {limit} or {unlimited: true}. Applies to every "
@@ -81,7 +90,8 @@ public class PlatformPlanController {
     @PutMapping("/tenants/{id}/subscription")
     @PreAuthorize(WRITE)
     @Operation(summary = "Change a tenant's plan or subscription status", description = "Body {planCode, status? (TRIALING|ACTIVE|PAST_DUE|CANCELLED), "
-            + "periodEnd?, currency? (INR|AED), reason}. Audited. Payment and invoices come with Step 7.2.")
+            + "periodEnd?, currency? (INR|AED), reason, billingCycle? (MONTHLY|YEARLY), nextInvoiceOn?, force?}. A move to a plan below current use is "
+            + "refused with 409 ENTITLEMENT_LIMIT (details.blockers) unless force: true. Audited.")
     public ResponseEntity<Map<String, Object>> subscription(@AuthenticationPrincipal PlatformTokens.Principal me, @PathVariable long id,
                                                             @RequestBody(required = false) PlatformPlanService.SubscriptionChange body) {
         return ResponseEntity.ok(plans.changeSubscription(me, id, body));

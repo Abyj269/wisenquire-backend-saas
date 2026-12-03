@@ -205,6 +205,48 @@ public class PlanEntitlements implements EntitlementService {
         }
     }
 
+    // ---------------------------------------------------------------- plan changes (Step 7.3)
+
+    /** Limits counted live from the data: moving to a plan below current use would leave the org over its limits. */
+    public static final java.util.List<Metric> LIVE_LIMITS = java.util.List.of(Metric.USERS, Metric.COMPANIES, Metric.BRANCHES, Metric.WHATSAPP_NUMBERS,
+            Metric.AUTOMATIONS, Metric.BROADCAST_ACTIVE_PER_ORG, Metric.AD_CONNECTIONS);
+
+    /**
+     * What blocks moving the organization to {@code planId}: each live limit whose effective value on that plan (the
+     * org's override first, else the plan's, else 0 = denied) is below current use. Monthly counters never block (they
+     * reset). Empty = the change is allowed.
+     */
+    public java.util.List<Map<String, Object>> blockers(long org, long planId) {
+        Resolved r = resolve(org);
+        Map<String, Map<String, Object>> plan = new java.util.HashMap<>();
+        for (Map<String, Object> e : jdbc.queryForList("SELECT entitlement_key, limit_value FROM plan_entitlements WHERE plan_id = ? AND kind = 'LIMIT'", planId))
+            plan.put((String) e.get("entitlement_key"), e);
+        Map<String, Map<String, Object>> overrides = new java.util.HashMap<>();
+        for (Map<String, Object> o : jdbc.queryForList("SELECT entitlement_key, limit_value, unlimited FROM organization_entitlement_overrides WHERE organization_id = ?", org))
+            overrides.put((String) o.get("entitlement_key"), o);
+        java.util.List<Map<String, Object>> out = new java.util.ArrayList<>();
+        for (Metric m : LIVE_LIMITS) {
+            Long limit;
+            Map<String, Object> o = overrides.get(m.key);
+            if (o != null && (Boolean.TRUE.equals(o.get("unlimited")) || (o.get("unlimited") instanceof Number n && n.intValue() != 0))) continue;
+            if (o != null && o.get("limit_value") != null) limit = ((Number) o.get("limit_value")).longValue();
+            else if (plan.containsKey(m.key)) {
+                Object v = plan.get(m.key).get("limit_value");
+                if (v == null) continue; // unlimited on that plan
+                limit = ((Number) v).longValue();
+            } else limit = 0L;
+            long used = used(org, m, r);
+            if (used > limit) {
+                Map<String, Object> b = new java.util.LinkedHashMap<>();
+                b.put("metric", m.key);
+                b.put("limit", limit);
+                b.put("current", used);
+                out.add(b);
+            }
+        }
+        return out;
+    }
+
     // ---------------------------------------------------------------- usage
 
     /** Current use of a limit (metered: this period's counter; otherwise counted live). */

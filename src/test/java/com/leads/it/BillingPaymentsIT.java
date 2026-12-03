@@ -304,7 +304,7 @@ class BillingPaymentsIT extends AbstractIntegrationTest {
         long entity = entity(true);
         long without = org(entity);
         JsonNode plain = issued(without);
-        assertFalse(plain.has("einvoice"));
+        assertTrue(plain.path("einvoice").isNull() || plain.path("einvoice").isMissingNode());
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM einvoice_records WHERE invoice_id = ?", Integer.class, plain.get("id").asLong()));
 
         long with = org(entity);
@@ -316,6 +316,7 @@ class BillingPaymentsIT extends AbstractIntegrationTest {
         long offEntity = entity(false);
         long other = org(offEntity);
         flags.setOverride(FeatureFlag.BILLING_EINVOICE, other, true, "it", "einvoice");
-        assertFalse(issued(other).has("einvoice"), "the issuing entity has e-invoicing off");
+        JsonNode off = issued(other).path("einvoice");
+        assertTrue(off.isNull() || off.isMissingNode(), "the issuing entity has e-invoicing off");
     }
 }

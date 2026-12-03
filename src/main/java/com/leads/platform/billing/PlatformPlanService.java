@@ -43,7 +43,10 @@ public class PlatformPlanService {
 
     /** Step 7.2 part B: billingCycle (MONTHLY|YEARLY) and nextInvoiceOn (the monthly job's next date; null = not invoiced) are optional. */
     public record SubscriptionChange(String planCode, String status, LocalDateTime periodEnd, String currency, String reason, String billingCycle,
-                                     java.time.LocalDate nextInvoiceOn) { }
+                                     java.time.LocalDate nextInvoiceOn, Boolean force) { }
+
+    /** Step 7.3: a plan's name, draft / public state and order (publishing a plan shows it on the tenants' plans page). */
+    public record PlanChange(String name, Boolean draft, Boolean isPublic, Integer sortOrder) { }
 
     private static ApiException validation(String m) { return new ApiException(ErrorCode.VALIDATION_FAILED, m); }
 
@@ -109,6 +112,29 @@ public class PlatformPlanService {
         d.put("enabled", enabled);
         d.put("limit", limit);
         audit.record(null, me.id(), "PUT /platform/plans/{code}/entitlements/{key}", "plan-entitlement", code + "/" + key, d);
+    }
+
+    @Transactional
+    public Map<String, Object> updatePlan(PlatformTokens.Principal me, String code, PlanChange c) {
+        requireBilling(me);
+        long plan = planId(code);
+        if (c == null) throw validation("A request body is required.");
+        String upper = code.trim().toUpperCase(Locale.ROOT);
+        if ((upper.equals(PlanEntitlements.TRIAL) || upper.equals(PlanEntitlements.LEGACY)) && (c.draft() != null || c.isPublic() != null))
+            throw validation("TRIAL and LEGACY are system plans: only the name and order can change.");
+        if (c.name() != null && (c.name().isBlank() || c.name().length() > 100)) throw validation("name needs 1 to 100 characters.");
+        if (c.name() != null) jdbc.update("UPDATE plans SET name = ? WHERE id = ?", c.name().trim(), plan);
+        if (c.draft() != null) jdbc.update("UPDATE plans SET is_draft = ? WHERE id = ?", c.draft(), plan);
+        if (c.isPublic() != null) jdbc.update("UPDATE plans SET is_public = ? WHERE id = ?", c.isPublic(), plan);
+        if (c.sortOrder() != null) jdbc.update("UPDATE plans SET sort_order = ? WHERE id = ?", c.sortOrder(), plan);
+        entitlements.evictAll();
+        Map<String, Object> d = new LinkedHashMap<>();
+        d.put("name", c.name());
+        d.put("draft", c.draft());
+        d.put("public", c.isPublic());
+        d.put("sortOrder", c.sortOrder());
+        audit.record(null, me.id(), "PUT /platform/plans/{code}", "plan", upper, d);
+        return plans().stream().filter(p -> upper.equals(p.get("code"))).findFirst().orElseThrow();
     }
 
     @Transactional
@@ -199,6 +225,12 @@ public class PlatformPlanService {
         String reason = c.reason() == null ? "" : c.reason().trim();
         if (reason.length() < 3 || reason.length() > 255) throw validation("Give a reason of 3 to 255 characters.");
         Map<String, Object> before = subscriptions.current(orgId);
+        // Step 7.3: a move below current use is refused (listing what blocks it) unless FINANCE forces it (audited).
+        String target = c.planCode().trim().toUpperCase(Locale.ROOT);
+        java.util.List<Map<String, Object>> blockers = target.equals(before.get("planCode")) ? java.util.List.of() : entitlements.blockers(orgId, planId(target));
+        if (!blockers.isEmpty() && !Boolean.TRUE.equals(c.force()))
+            throw new ApiException(ErrorCode.ENTITLEMENT_LIMIT, "The organization uses more than plan " + target + " allows; reduce use first or force the change.",
+                    Map.of("blockers", blockers, "plan", target));
         String cycle = c.billingCycle() == null ? null : c.billingCycle().trim().toUpperCase(Locale.ROOT);
         if (cycle != null && !cycle.equals("MONTHLY") && !cycle.equals("YEARLY")) throw validation("billingCycle must be MONTHLY or YEARLY.");
         subscriptions.assign(orgId, c.planCode(), c.status(), c.periodEnd(), c.currency());
@@ -211,6 +243,7 @@ public class PlatformPlanService {
         d.put("reason", reason);
         if (cycle != null) d.put("billingCycle", cycle);
         if (c.nextInvoiceOn() != null) d.put("nextInvoiceOn", c.nextInvoiceOn().toString());
+        if (!blockers.isEmpty()) d.put("forcedOver", blockers);
         audit.record(orgId, me.id(), "PUT /platform/tenants/{id}/subscription", "subscription", orgId, d);
         return subscriptions.current(orgId);
     }

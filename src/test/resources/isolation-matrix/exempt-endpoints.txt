@@ -72,6 +72,7 @@ GET /platform/billing/invoices/{id}/pdf  # platform realm (module 22, Step 7.2):
 GET /platform/billing/credit-notes  # platform realm (module 22, Step 7.2): PLATFORM_ADMIN/FINANCE, audited; BillingIT
 GET /platform/billing/credit-notes/{id}  # platform realm (module 22, Step 7.2): PLATFORM_ADMIN/FINANCE, audited; BillingIT
 GET /platform/billing/credit-notes/{id}/pdf  # platform realm (module 22, Step 7.2): PLATFORM_ADMIN/FINANCE, audited; BillingIT
+PUT /platform/plans/{code}  # platform realm (module 22, Step 7.3): PLATFORM_ADMIN/FINANCE, audited; PlanChangeIT
 POST /platform/billing/invoices/{id}/payments  # platform realm (module 22, Step 7.2 part B): PLATFORM_ADMIN/FINANCE, audited; BillingPaymentsIT
 GET /platform/billing/invoices/{id}/payments  # platform realm (module 22, Step 7.2 part B): PLATFORM_ADMIN/FINANCE, audited; BillingPaymentsIT
 GET /platform/billing/payment-events  # platform realm (module 22, Step 7.2 part B): PLATFORM_ADMIN/FINANCE, audited; BillingPaymentsIT

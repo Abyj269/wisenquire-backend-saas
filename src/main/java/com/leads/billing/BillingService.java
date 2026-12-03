@@ -427,6 +427,8 @@ public class BillingService {
         out.put("creditNotes", jdbc.queryForList("SELECT id, number, issue_date, gross_total, reason FROM credit_notes WHERE original_invoice_id = ? ORDER BY id", id));
         out.put("payments", jdbc.queryForList("SELECT id, provider, reference, amount, currency, paid_on, created_at FROM invoice_payments WHERE invoice_id = ? ORDER BY id", id));
         out.put("balanceDue", balanceDue(inv.get(0)));
+        List<Map<String, Object>> e = jdbc.queryForList("SELECT provider, status, irn, ack_no, ack_date, error, attempts FROM einvoice_records WHERE invoice_id = ?", id);
+        out.put("einvoice", e.isEmpty() ? null : e.get(0));
         return out;
     }
 

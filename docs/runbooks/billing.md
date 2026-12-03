@@ -84,6 +84,24 @@ and the e-invoicing port (Step 7.2 part B). The billing screens are Step 7.3.
   the issue response (`einvoice`). The only provider is a no-op (status SKIPPED): the IRP / GSP integration is built
   only if the CA confirms e-invoicing applies (aggregate turnover above Rs 5 crore in any year since FY 2017-18).
 
+## Screens (Step 7.3)
+- **Tenant: Plan & billing** (`/billing`; org admins or a role with BILLING:VIEW, read only): current plan and status
+  (with the open balance when PAST_DUE), usage meters (amber from 80%), the plans offered (`GET /billing/plans`) with
+  what blocks a downgrade, the billing profile (GST state, GSTIN with its check character, or TRN; org admins edit),
+  invoices and credit notes with PDFs. The upgrade dialog and the PAST_DUE banner link here. Tenants cannot change
+  plan themselves yet (no gateway): the page says to contact the account manager.
+- **Platform console** (FINANCE / PLATFORM_ADMIN): *Invoices* (filter, new draft, issue, void, record payment, credit
+  note, PDFs, payment events, run the monthly / reminder jobs), *Billing setup* (issuing entities with the PLACEHOLDER
+  badge and the e-invoicing switch, tax rules), *Plans* (prices per currency, limits and features, Publish / Back to
+  draft), and on a tenant: *Plan & billing* (change plan, billing cycle, next invoice date).
+- **Offering a plan:** `PUT /platform/plans/{code}` {draft: false} (console: Publish). Tenants see public, non-draft
+  plans that have a price in their billing currency. While every paid plan is DRAFT, the tenant page says plans are
+  being finalised.
+- **Downgrade blocking:** a plan change where current use (users, companies, branches, WhatsApp numbers, active
+  automations, running broadcasts, ad connections) is above the new plan's limit (the org's override first) is refused
+  with 409 `ENTITLEMENT_LIMIT` listing the blockers; FINANCE can force it (`force: true`, audited as `forcedOver`). The
+  tenant keeps what it has but cannot add more. Monthly counters never block.
+
 ## Open items
 - **Tenant purge deletes invoices.** `TenantPurge` removes every row of an organization, which now includes its
   invoices and credit notes; GST and UAE VAT require keeping them for years. Purge runs in DRY_RUN mode today
