@@ -98,6 +98,7 @@ class PlanChangeIT extends AbstractIntegrationTest {
         JsonNode before = read(call(get("/billing/plans").param("organizationId", String.valueOf(org)), tenant, null));
         assertTrue(before.get("plans").findValues("code").stream().noneMatch(c -> c.asText().equals("STARTER")), "a DRAFT plan is not shown");
         assertEquals("INR", before.get("subscription").get("currency").asText(), "India-first: the IN-MAIN entity bills in INR");
+        assertTrue(before.get("subscription").get("profileIncomplete").asBoolean(), "no GST state yet: the page asks for it");
 
         JsonNode published = read(call(put("/platform/plans/{code}", "STARTER"), finance, Map.of("draft", false)));
         assertFalse(published.get("is_draft").asBoolean());

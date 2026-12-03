@@ -153,7 +153,14 @@ public class TenantLifecycleJob {
             LocalDateTime deletedAt = dateTime(o.get("deleted_at"));
             if (now.isBefore(deletedAt.plusDays(PURGE_AFTER_DAYS))) continue;
             try {
-                if (mode == Mode.ENABLED) {
+                java.time.LocalDate hold = mode == Mode.ENABLED ? purge.billingHoldUntil(id) : null;
+                if (hold != null) {
+                    // Step 7.9: billing documents must be kept; recorded once per hold date, nothing deleted.
+                    if (step(id, "PURGE_HELD", hold.toString(), () -> { })) {
+                        purge.purge(id, false);
+                        c[3]++;
+                    }
+                } else if (mode == Mode.ENABLED) {
                     purge.purge(id, false);
                     c[2]++;
                 } else if (step(id, "PURGE_DRY_RUN", deletedAt.toString(), () -> { })) {

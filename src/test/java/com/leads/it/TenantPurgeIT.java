@@ -91,12 +91,38 @@ class TenantPurgeIT extends AbstractIntegrationTest {
         assertTrue(purge.count(org).total() > 0, "still all there");
     }
 
+    /** Step 7.9: tax law keeps invoices for years; a held purge deletes nothing, an expired hold purges as before. */
+    @Test
+    void billingDocumentsHoldThePurgeUntilTheRetentionPeriodEnds() {
+        long entity = jdbc.queryForObject("SELECT id FROM issuing_entities WHERE code = 'IN-MAIN'", Long.class);
+        long held = cancelled("billing-held");
+        jdbc.update("INSERT INTO invoices (organization_id, issuing_entity_id, status, currency, issue_date) VALUES (?, ?, 'ISSUED', 'INR', CURDATE() - INTERVAL 30 DAY)", held, entity);
+        assertNotNull(purge.billingHoldUntil(held));
+        TenantPurge.Report report = purge.purge(held, false);
+        assertTrue(report.dryRun(), "held: reported like a dry run");
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM organizations WHERE id = ?", Integer.class, held), "nothing deleted");
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM invoices WHERE organization_id = ?", Integer.class, held));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM audit_log WHERE organization_id = ? AND action = 'SYSTEM tenant-purge held'", Integer.class, held));
+
+        long old = cancelled("billing-expired");
+        jdbc.update("INSERT INTO invoices (organization_id, issuing_entity_id, status, currency, issue_date) VALUES (?, ?, 'ISSUED', 'INR', CURDATE() - INTERVAL 9 YEAR)", old, entity);
+        long draftOnly = cancelled("billing-draft");
+        jdbc.update("INSERT INTO invoices (organization_id, issuing_entity_id, status, currency) VALUES (?, ?, 'DRAFT', 'INR')", draftOnly, entity);
+        for (long o : new long[]{old, draftOnly}) {
+            assertNull(purge.billingHoldUntil(o), "nothing to keep for org " + o);
+            assertFalse(purge.purge(o, false).dryRun());
+            assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM invoices WHERE organization_id = ?", Integer.class, o));
+            assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM organizations WHERE id = ?", Integer.class, o));
+        }
+    }
+
     @Test
     void theRealSchemaHasAnOrderAndEveryTenantTableIsCovered() {
         TenantDataMap.Plan plan = map.plan();
         assertEquals("organizations", plan.deleteOrder().get(plan.deleteOrder().size() - 1));
         for (String t : new String[]{"ai_call_usage", "ai_usage_counters", "document_sequences", "predefined_field_configs", "whatsapp_messages",
-                "invitations", "organization_exports", "refresh_tokens"}) {
+                "invitations", "organization_exports", "refresh_tokens", "invoices", "invoice_lines", "credit_notes", "credit_note_lines", "billing_profiles",
+                "invoice_payments", "einvoice_records", "billing_reminders", "subscriptions"}) {
             assertTrue(plan.paths().containsKey(t), t + " is tenant data");
         }
         for (String t : new String[]{"feature_flags", "shedlock", "flyway_schema_history", "email_outbox", "email_suppressions", "csp_reports"}) {

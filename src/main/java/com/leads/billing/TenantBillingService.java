@@ -55,6 +55,8 @@ public class TenantBillingService {
         }
         sub.put("openBalance", open);
         sub.put("currency", currency);
+        // Step 7.9: an Indian organization needs its GST state (or a GSTIN) before it can be invoiced.
+        sub.put("profileIncomplete", "IN".equals(profile.get("country")) && profile.get("state_code") == null && profile.get("gstin") == null);
         List<Map<String, Object>> plans = new java.util.ArrayList<>();
         for (Map<String, Object> p : jdbc.queryForList("SELECT id, code, name FROM plans WHERE is_public = b'1' AND is_draft = b'0' AND code NOT IN ('TRIAL', 'LEGACY') "
                 + "ORDER BY sort_order, id")) {

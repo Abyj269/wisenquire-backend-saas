@@ -253,12 +253,15 @@ class BillingPaymentsIT extends AbstractIntegrationTest {
         flags.setOverride(FeatureFlag.BILLING_INVOICING, off, false, "it", "off");
         long noDate = org(entity);
         subscribe(noDate, null);
+        long noState = org(entity);
+        subscribe(noState, today.toString());
+        jdbc.update("UPDATE billing_profiles SET state_code = NULL, gstin = NULL WHERE organization_id = ?", noState);
         long legacy = org(entity);
         ok(call(put("/platform/tenants/{id}/subscription", legacy), finance, Map.of("planCode", "LEGACY", "reason", "it legacy", "nextInvoiceOn", today.toString())));
         JsonNode none = ok(call(post("/platform/billing/jobs/monthly-invoices/run"), finance, Map.of()));
-        for (long o : List.of(off, noDate, legacy))
+        for (long o : List.of(off, noDate, noState, legacy))
             assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM invoices WHERE organization_id = ?", Integer.class, o), "org " + o + " is not invoiced");
-        assertTrue(none.get("skipped").asInt() >= 1);
+        assertTrue(none.get("skipped").asInt() >= 2, "invoicing off and no GST state are skipped, not failed");
         assertEquals(403, status(call(post("/platform/billing/jobs/monthly-invoices/run"), support, Map.of())));
     }
 

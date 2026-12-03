@@ -91,6 +91,11 @@ public class BillingReminderJob {
         return null;
     }
 
+    /** Days from the due date to today in the issuing entity's timezone (negative = before it). */
+    static long daysAfterDue(LocalDate due, java.time.Instant now, ZoneId entityZone) {
+        return ChronoUnit.DAYS.between(due, MonthlyInvoiceJob.today(now, entityZone));
+    }
+
     static String wording(String step) {
         return switch (step) {
             case "D-3" -> "is due";
@@ -112,7 +117,7 @@ public class BillingReminderJob {
             long id = ((Number) inv.get("id")).longValue();
             long org = ((Number) inv.get("organization_id")).longValue();
             LocalDate due = MonthlyInvoiceJob.toDate(inv.get("due_date"));
-            long days = ChronoUnit.DAYS.between(due, LocalDate.now(clock.withZone(ZoneId.of((String) inv.get("timezone")))));
+            long days = daysAfterDue(due, clock.instant(), ZoneId.of((String) inv.get("timezone")));
             try {
                 String step = step(days);
                 if (step != null && Boolean.TRUE.equals(tx.execute(t -> once(id, step) && sendReminder(org, inv, owed, due, step) >= 0))) c[0]++;

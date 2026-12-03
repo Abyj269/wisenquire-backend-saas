@@ -103,9 +103,12 @@ and the e-invoicing port (Step 7.2 part B). The billing screens are Step 7.3.
   tenant keeps what it has but cannot add more. Monthly counters never block.
 
 ## Open items
-- **Tenant purge deletes invoices.** `TenantPurge` removes every row of an organization, which now includes its
-  invoices and credit notes; GST and UAE VAT require keeping them for years. Purge runs in DRY_RUN mode today
-  (`TENANT_PURGE_MODE`); decide the retention rule before enabling it.
+- ~~Tenant purge deletes invoices~~ fixed in Step 7.9: a purge is held until `tenant.purge.billing-retention-years`
+  (default 8) after the organization's last issued invoice or credit note (`tenant-admin.md`). Confirm the period with
+  the CA (the property can change it).
+- **GST state:** an Indian organization without a GST state (or GSTIN) cannot be invoiced. The monthly job skips it
+  (log `[BILLING MONTHLY] ... no GST state`, counted as skipped); its Plan & billing page asks for the state. FINANCE
+  can also set it (`PUT /platform/billing/profiles/{org}`). Sign-up still treats the state as optional.
 - A real payment gateway adapter (owner chooses; 5-8 days each) and a real e-invoicing provider (only if it applies).
 - Before `billing.dunning` goes on: agree the timing (PAST_DUE 1 day after the due date, read-only 7 days later,
   suspended after 21) with the owner.

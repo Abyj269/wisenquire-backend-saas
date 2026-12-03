@@ -26,6 +26,9 @@ import java.util.*;
  *       the files under {@code org/{id}/} are deleted after the database, with no transaction open.</li>
  * </ul>
  * {@code audit_log} is never deleted: the purge's own records stay.
+ * <p>Module 22 (Step 7.9): an organization with issued invoices or credit notes is <b>held</b> until
+ * {@code tenant.purge.billing-retention-years} (default 8: India GST and UAE VAT keep tax records for at least 6 and
+ * 5 years) after its last billing document; a held real run deletes nothing and records "held" in the audit log.
  */
 @Slf4j
 @Service
@@ -43,6 +46,23 @@ public class TenantPurge {
     private final PlatformTransactionManager transactions;
     private final ObjectMapper json;
     private final FileStore files;
+    private final java.time.Clock clock;
+
+    @org.springframework.beans.factory.annotation.Value("${tenant.purge.billing-retention-years:8}")
+    private int billingRetentionYears = 8;
+
+    /**
+     * The date until which the organization's billing documents must be kept (its last issued invoice or credit note
+     * plus the retention period), or null when nothing holds the purge. Years: measured in India time (the default
+     * issuing entity's timezone); a day either way does not matter here.
+     */
+    public java.time.LocalDate billingHoldUntil(long organizationId) {
+        java.time.LocalDate last = jdbc.queryForObject("SELECT MAX(d) FROM (SELECT MAX(issue_date) AS d FROM invoices WHERE organization_id = ? AND status <> 'DRAFT' "
+                + "UNION ALL SELECT MAX(issue_date) FROM credit_notes WHERE organization_id = ?) x", java.time.LocalDate.class, organizationId, organizationId);
+        if (last == null) return null;
+        java.time.LocalDate until = last.plusYears(billingRetentionYears);
+        return until.isAfter(java.time.LocalDate.now(clock.withZone(java.time.ZoneId.of("Asia/Kolkata")))) ? until : null;
+    }
 
     /** What a purge of the organization would delete, per table (tables with no rows left out). */
     public Report count(long organizationId) {
@@ -69,6 +89,14 @@ public class TenantPurge {
             throw new IllegalStateException("Only a CANCELLED organization with deleted_at can be purged.");
 
         Report planned = count(organizationId);
+        java.time.LocalDate hold = dryRun ? null : billingHoldUntil(organizationId);
+        if (hold != null) {
+            Map<String, Object> held = new LinkedHashMap<>(planned.rows());
+            held.put("heldUntil", hold.toString());
+            audit(organizationId, "SYSTEM tenant-purge held", held, planned.total());
+            log.info("[TENANT PURGE] org {} held until {}: issued invoices / credit notes must be kept; nothing deleted", organizationId, hold);
+            return new Report(organizationId, true, planned.rows(), planned.total());
+        }
         audit(organizationId, dryRun ? "SYSTEM tenant-purge dry-run" : "SYSTEM tenant-purge start", planned.rows(), planned.total());
         if (dryRun) {
             log.info("[TENANT PURGE] dry run for org {}: {} rows in {} tables would be deleted", organizationId, planned.total(), planned.rows().size());
@@ -125,7 +153,7 @@ public class TenantPurge {
         return pk + " IN (SELECT x.id FROM (SELECT t0." + pk + " AS id FROM " + p.fromWhere() + ") x)";
     }
 
-    private void audit(long organizationId, String action, Map<String, Long> rows, long total) {
+    private void audit(long organizationId, String action, Map<String, ?> rows, long total) {
         String after;
         try {
             after = json.writeValueAsString(Map.of("total", total, "rows", rows));

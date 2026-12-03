@@ -115,9 +115,16 @@ public class MonthlyInvoiceJob {
         long subId = ((Number) s.get("id")).longValue();
         boolean yearly = "YEARLY".equals(s.get("billing_cycle"));
         Map<String, Object> profile = billing.profile(org);
+        // Step 7.9: an Indian customer needs a GST state (place of supply) or a GSTIN; without one the invoice could not be
+        // issued, so nothing is made and the reason is logged. The tenant's billing page asks for it.
+        if ("IN".equals(profile.get("country")) && blank(profile.get("state_code")) && blank(profile.get("gstin"))) {
+            c[2]++;
+            log.warn("[BILLING MONTHLY] subscription {} (org {}): billing profile has no GST state; not invoiced until it is set", subId, org);
+            return;
+        }
         Map<String, Object> entity = jdbc.queryForMap("SELECT default_currency, timezone FROM issuing_entities WHERE id = ?", profile.get("issuing_entity_id"));
         String currency = (String) entity.get("default_currency");
-        LocalDate today = LocalDate.now(clock.withZone(ZoneId.of((String) entity.get("timezone"))));
+        LocalDate today = today(clock.instant(), ZoneId.of((String) entity.get("timezone")));
         List<BigDecimal> price = jdbc.queryForList("SELECT " + (yearly ? "price_yearly" : "price_monthly") + " FROM plan_prices WHERE plan_id = ? AND currency = ? "
                 + "AND valid_from <= ? ORDER BY valid_from DESC LIMIT 1", BigDecimal.class, s.get("plan_id"), currency, LocalDateTime.now(clock));
         if (price.isEmpty() || price.get(0) == null || price.get(0).signum() <= 0) {
@@ -128,7 +135,7 @@ public class MonthlyInvoiceJob {
         LocalDate next = toDate(s.get("next_invoice_on"));
         for (int i = 0; i < MAX_PERIODS_PER_RUN && !next.isAfter(today); i++) {
             LocalDate start = next;
-            LocalDate end = (yearly ? start.plusYears(1) : start.plusMonths(1)).minusDays(1);
+            LocalDate end = periodEnd(start, yearly);
             String line = "WiseNquire " + s.get("name") + " plan (" + (yearly ? "yearly" : "monthly") + "), " + DAY.format(start) + " to " + DAY.format(end);
             Long invoiceId = tx.execute(t -> {
                 // The subscription row is the guard: whoever holds it decides this period (ShedLock makes that one instance anyway).
@@ -159,6 +166,14 @@ public class MonthlyInvoiceJob {
             }
         }
     }
+
+    /** "Today" for billing: the issuing entity's calendar day (CompanyClock rule: never the server's date). */
+    static LocalDate today(java.time.Instant now, ZoneId entityZone) { return now.atZone(entityZone).toLocalDate(); }
+
+    /** The last day of the period starting on {@code start}: one month (or year) later, minus a day (31 Jan -> 27/28 Feb). */
+    static LocalDate periodEnd(LocalDate start, boolean yearly) { return (yearly ? start.plusYears(1) : start.plusMonths(1)).minusDays(1); }
+
+    private static boolean blank(Object o) { return o == null || String.valueOf(o).isBlank(); }
 
     static LocalDate toDateOrNull(Object o) { return o == null ? null : toDate(o); }
 

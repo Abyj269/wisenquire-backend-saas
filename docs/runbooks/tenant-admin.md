@@ -80,6 +80,7 @@ Owner choice "Standard". Writes are already blocked at request time (trial ended
 ## Purge (hard delete of a CANCELLED tenant)
 - **`TENANT_PURGE_MODE=DRY_RUN` (default):** once per cancellation, the job records in `audit_log` (`action = 'SYSTEM tenant-purge dry-run'`) how many rows of each table it would delete. Nothing is deleted.
 - **`TENANT_PURGE_MODE=ENABLED`:** audit record with the counts, then deletes in foreign-key order in batches of 1,000 (each its own transaction; a stopped run continues next day), the organization row last, then the files under `org/{id}/`. `audit_log` is kept. If another org's row still pointed at the tenant's data, the delete fails and the purge stops (logged, retried next run).
+- **Billing retention (Step 7.9):** an organization with an issued invoice or credit note is **held**: nothing is deleted until `tenant.purge.billing-retention-years` (default 8; India GST and UAE VAT require at least 6 and 5 years) after its last billing document. Recorded once per hold date as `SYSTEM tenant-purge held` (`after_json.heldUntil`). Draft-only invoices do not hold a purge.
 - The tables come from the live schema (foreign keys up to `organizations`, plus `organization_id`/`company_id`/`branch_id` columns without a foreign key), so a new module's tables are covered automatically.
 - **Before switching to ENABLED:** read a few dry runs.
 
