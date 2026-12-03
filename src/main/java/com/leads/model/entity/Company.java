@@ -47,6 +47,14 @@ public class Company {
     @Column(columnDefinition = "LONGTEXT")
     private String logoUrl;
 
+    /** Module 03 P4: the logo's object-storage key (null = not stored yet; logo_url then holds the base64 data URI). */
+    @Column(name = "logo_key", length = 255)
+    private String logoKey;
+
+    /** First 16 hex characters of the logo's SHA-256 (cache buster in the served URL). */
+    @Column(name = "logo_hash", length = 16)
+    private String logoHash;
+
     // Display-only: every LocalDateTime column still stores the server's own
     // wall-clock (Asia/Dubai) — this is what created/updated timestamps are
     // converted to when shown, and what "now" means for this company's

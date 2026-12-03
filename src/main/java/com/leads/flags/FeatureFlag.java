@@ -18,6 +18,8 @@ public enum FeatureFlag {
     /** Step 5.3 (FE): global D12 error UI (403 toast, retry countdown, tenant-state pages, upgrade modal). */
     ERRORS_UI_HANDLER("errors.ui_handler", true, "module-01", "2027-06-30"),
     /** Module 03 P1 (D15): companies limited to the 7 year-1 timezones (backend + frontend list). */
+    /** Module 03 P4 (V115, Step 8.1): logos in object storage, served by URL. Default OFF = base64 logos as before. */
+    TENANT_LOGO_STORAGE("tenant.logo_storage", true, "module-03", "2027-12-31"),
     TENANT_TIMEZONE_ALLOWLIST("tenant.timezone_allowlist", true, "module-03", "2027-12-31"),
     /** Module 03 P2 (V67): users join only by invitation; POST /tenant/users refuses a typed password. Default OFF = as before. */
     TENANT_INVITES_ONLY("tenant.invites_only", true, "module-03", "2027-12-31"),

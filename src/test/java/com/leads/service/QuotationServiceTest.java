@@ -27,6 +27,7 @@ class QuotationServiceTest {
     @Mock LeadService leadService;
     /** Step 7.6 (module 08 P3): the QUOTATIONS plan feature (allowed: the mock does nothing). */
     @Mock com.leads.entitlement.EntitlementService entitlements;
+    @Mock com.leads.tenant.logo.LogoService logos;
     @org.mockito.Spy CompanyClock companyClock = new CompanyClock(java.time.Clock.system(CompanyClock.SERVER_ZONE));
     /** S3-d (module 12): sendViaWhatsApp runs its own short transactions. */
     @Mock org.springframework.transaction.PlatformTransactionManager txManager;
@@ -69,7 +70,7 @@ class QuotationServiceTest {
         when(quotationRepo.findById(7L)).thenReturn(Optional.of(quote));
         when(access.record(Quotation.class, 7L)).thenReturn(quote);
         when(access.record(WhatsAppConversation.class, 8L)).thenReturn(conversation);
-        when(pdfService.render(eq(quote), isNull())).thenReturn(new byte[]{1, 2});
+        when(pdfService.render(eq(quote), isNull(), isNull())).thenReturn(new byte[]{1, 2});
         when(whatsAppCloudService.sendMediaMessage(eq(8L), any(byte[].class), anyString(), eq("application/pdf"), anyString(), isNull()))
                 .thenReturn(com.leads.dto.whatsapp.WhatsAppMessageDto.builder()
                         .status(com.leads.model.enums.MessageStatus.FAILED).build());

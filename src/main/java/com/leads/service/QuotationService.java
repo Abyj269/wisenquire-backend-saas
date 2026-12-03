@@ -44,6 +44,7 @@ public class QuotationService {
     private final WhatsAppCloudService whatsAppCloudService;
     private final QuotationPdfService pdfService;
     private final AuthService authService;
+    private final com.leads.tenant.logo.LogoService logos;
     private final LeadService leadService;
 
     @Transactional
@@ -169,9 +170,15 @@ public class QuotationService {
         quotationRepo.deleteById(id);
     }
 
-    @Transactional(readOnly = true)
+    /**
+     * Module 03 P4 (Step 8.1): a stored logo is read from object storage first, with no transaction open (hard rule 2),
+     * then the PDF is rendered in a read-only transaction. Without one the old base64 logo is used.
+     */
     public byte[] renderPdf(Long id) {
-        return pdfService.render(findOrThrow(id), authService.getCurrentUser());
+        String logo = logos.pdfLogo(id);
+        org.springframework.transaction.support.TransactionTemplate read = tx();
+        read.setReadOnly(true);
+        return read.execute(s -> pdfService.render(findOrThrow(id), authService.getCurrentUser(), logo));
     }
 
     /**
@@ -188,6 +195,7 @@ public class QuotationService {
      */
     public QuotationDto sendViaWhatsApp(Long id, Long explicitConversationId) {
         record Prepared(Long conversationId, byte[] pdf, String filename, String caption) { }
+        String logo = logos.pdfLogo(id); // object storage, before the transaction (Step 8.1, hard rule 2)
         Prepared prepared = tx().execute(st -> {
             Quotation quotation = findOrThrow(id);
             entitlements.require(quotation.getCompany().getOrganization().getId(), com.leads.entitlement.Feature.QUOTATIONS);
@@ -206,7 +214,7 @@ public class QuotationService {
                             com.leads.util.PhoneNumberUtil.canonical(quotation.getCustomerPhone()))) {
                 throw new IllegalArgumentException("Select the linked lead's conversation with the quotation customer's phone number.");
             }
-            return new Prepared(conversationId, pdfService.render(quotation, currentUser),
+            return new Prepared(conversationId, pdfService.render(quotation, currentUser, logo),
                     "Quotation-" + quotation.getQuotationNumber() + ".pdf",
                     "Quotation " + quotation.getQuotationNumber() + " — total " + quotation.getCurrency() + " " + quotation.getGrandTotal());
         });

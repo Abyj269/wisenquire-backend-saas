@@ -20,6 +20,67 @@ import java.util.List;
 public class TenantController {
 
     private final TenantManagementService tenantService;
+    private final com.leads.tenant.logo.LogoService logos;
+    private final com.leads.tenant.reference.TenantReferenceData referenceData;
+
+    private static final String LOGO_DOC = "Multipart field 'file': PNG or JPEG (checked by content), at most 400 KB. Stored in object storage and served at "
+            + "public/logos/{kind}/{id}?v={hash}; also kept as before in logoUrl while the old format is phased out. 404 FEATURE_DISABLED while flag "
+            + "tenant.logo_storage is off for the organization. Same access as editing the record.";
+
+    // ---- Module 03 P4 (Step 8.1): logos in object storage
+    @PostMapping(value = "/organizations/{id}/logo", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAuthority('ROLE_SUPER_ADMIN') or hasAuthority('ROLE_ORGANIZATION')")
+    @Operation(summary = "Upload the organization logo", description = LOGO_DOC)
+    public ResponseEntity<java.util.Map<String, Object>> organizationLogo(@PathVariable Long id, @RequestParam("file") org.springframework.web.multipart.MultipartFile file) throws java.io.IOException {
+        return ResponseEntity.ok(logos.upload(com.leads.tenant.logo.LogoService.Kind.ORGANIZATION, id, file.getBytes()));
+    }
+
+    @DeleteMapping("/organizations/{id}/logo")
+    @PreAuthorize("hasAuthority('ROLE_SUPER_ADMIN') or hasAuthority('ROLE_ORGANIZATION')")
+    @Operation(summary = "Remove the organization logo")
+    public ResponseEntity<Void> deleteOrganizationLogo(@PathVariable Long id) {
+        logos.delete(com.leads.tenant.logo.LogoService.Kind.ORGANIZATION, id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping(value = "/companies/{id}/logo", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAuthority('ROLE_SUPER_ADMIN') or hasAuthority('ROLE_ORGANIZATION') or hasAuthority('COMPANY_BRANCH_SETTINGS:EDIT')")
+    @Operation(summary = "Upload a company logo", description = LOGO_DOC)
+    public ResponseEntity<java.util.Map<String, Object>> companyLogo(@PathVariable Long id, @RequestParam("file") org.springframework.web.multipart.MultipartFile file) throws java.io.IOException {
+        return ResponseEntity.ok(logos.upload(com.leads.tenant.logo.LogoService.Kind.COMPANY, id, file.getBytes()));
+    }
+
+    @DeleteMapping("/companies/{id}/logo")
+    @PreAuthorize("hasAuthority('ROLE_SUPER_ADMIN') or hasAuthority('ROLE_ORGANIZATION') or hasAuthority('COMPANY_BRANCH_SETTINGS:EDIT')")
+    @Operation(summary = "Remove a company logo")
+    public ResponseEntity<Void> deleteCompanyLogo(@PathVariable Long id) {
+        logos.delete(com.leads.tenant.logo.LogoService.Kind.COMPANY, id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping(value = "/branches/{id}/logo", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAuthority('ROLE_SUPER_ADMIN') or hasAuthority('ROLE_ORGANIZATION') or hasAuthority('ROLE_COMPANY') or hasAuthority('COMPANY_BRANCH_SETTINGS:EDIT')")
+    @Operation(summary = "Upload a branch logo (quotation PDF letterhead)", description = LOGO_DOC)
+    public ResponseEntity<java.util.Map<String, Object>> branchLogo(@PathVariable Long id, @RequestParam("file") org.springframework.web.multipart.MultipartFile file) throws java.io.IOException {
+        return ResponseEntity.ok(logos.upload(com.leads.tenant.logo.LogoService.Kind.BRANCH, id, file.getBytes()));
+    }
+
+    @DeleteMapping("/branches/{id}/logo")
+    @PreAuthorize("hasAuthority('ROLE_SUPER_ADMIN') or hasAuthority('ROLE_ORGANIZATION') or hasAuthority('ROLE_COMPANY') or hasAuthority('COMPANY_BRANCH_SETTINGS:EDIT')")
+    @Operation(summary = "Remove a branch logo")
+    public ResponseEntity<Void> deleteBranchLogo(@PathVariable Long id) {
+        logos.delete(com.leads.tenant.logo.LogoService.Kind.BRANCH, id);
+        return ResponseEntity.noContent().build();
+    }
+
+    // ---- Module 03 P4 (Step 8.1): currency and timezone lists from the server
+    @GetMapping("/reference-data")
+    @Operation(summary = "Currencies, timezones and the organization's defaults", description = "Currencies (INR and AED first), the 7 year-1 "
+            + "timezones (D15) and the defaults for a new company: currency from the billing country (IN -> INR, AE -> AED), timezone Asia/Kolkata "
+            + "(Asia/Dubai for AE). Any signed-in user of the organization.")
+    public ResponseEntity<com.leads.tenant.reference.TenantReferenceData.Reference> referenceData(@RequestParam(required = false) Long organizationId) {
+        return ResponseEntity.ok(referenceData.forOrganization(organizationId));
+    }
 
     // --- Organizations ---
     @GetMapping("/organizations")

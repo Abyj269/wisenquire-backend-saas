@@ -13,6 +13,7 @@ Each scheduled job takes a lock in the `shedlock` table, so with several instanc
 | `tenant-lifecycle` (module 03, Step 6.4) | cron `tenant.lifecycle.cron` (daily 03:15 India time, Asia/Kolkata); off with `TENANT_LIFECYCLE_ENABLED=false` | 2 h / 1 min |
 | `billing-monthly-invoices` (module 22, Step 7.2 B) | cron `billing.monthly.cron` (daily 02:00 India time); off with `billing.monthly.enabled=false`; drafts unless `billing.monthly.auto-issue=true` | 1 h / 1 min |
 | `billing-reminders` (module 22, Step 7.2 B) | cron `billing.reminders.cron` (daily 09:00 India time); off with `billing.reminders.enabled=false` | 1 h / 1 min |
+| `tenant-logo-migration` (module 03, Step 8.1) | cron `tenant.logo-migration.cron` (hourly at :40 India time); only orgs with `tenant.logo_storage`; off with `tenant.logo-migration.enabled=false` | 50 min / 1 min |
 | `tenant-export` (module 03, Step 6.4) | every `tenant.export.check-ms` (30 s) | 2 h / 1 s |
 | `email-outbox` (module 02, Step 6.2) | every `email.outbox.check-ms` (10 s, first run after 10 s) | 5 min / 1 s |
 | `whatsapp-receipt-reconcile` | every `whatsapp.receipts.reconcile-ms` (2 s) | 1 min / 1 s |

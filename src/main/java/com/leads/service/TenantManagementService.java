@@ -32,6 +32,7 @@ public class TenantManagementService {
     private final CompanyTimezones timezones;
     private final com.leads.flags.FeatureFlags flags;
     private final com.leads.entitlement.EntitlementService entitlements;
+    private final com.leads.tenant.logo.LogoService logos;
 
     // --- Organizations ---
     @Transactional(readOnly = true)
@@ -65,7 +66,9 @@ public class TenantManagementService {
         if (dto.getSubscriptionPlan() != null) {
             org.setSubscriptionPlan(dto.getSubscriptionPlan());
         }
-        org.setLogoUrl(validLogo(dto.getLogoUrl(), org.getLogoUrl()));
+        String orgLogo = keepLogo(dto.getLogoUrl(), org.getLogoUrl());
+        if (!java.util.Objects.equals(orgLogo, org.getLogoUrl())) { org.setLogoKey(null); org.setLogoHash(null); }
+        org.setLogoUrl(orgLogo);
         if (dto.getIsActive() != null) {
             org.setIsActive(dto.getIsActive());
         }
@@ -139,7 +142,9 @@ public class TenantManagementService {
         if (dto.getCurrency() != null) {
             company.setCurrency(dto.getCurrency());
         }
-        company.setLogoUrl(validLogo(dto.getLogoUrl(), company.getLogoUrl()));
+        String companyLogo = keepLogo(dto.getLogoUrl(), company.getLogoUrl());
+        if (!java.util.Objects.equals(companyLogo, company.getLogoUrl())) { company.setLogoKey(null); company.setLogoHash(null); }
+        company.setLogoUrl(companyLogo);
         if (dto.getTimezone() != null) {
             // Only a CHANGE is checked: a legacy zone kept as it is must not block other edits.
             if (!dto.getTimezone().equals(company.getTimezone())) timezones.check(company.getOrganization().getId(), dto.getTimezone());
@@ -162,6 +167,14 @@ public class TenantManagementService {
     private static String validLogo(String logo) {
         com.leads.util.InputRules.logo(logo);
         return logo == null || logo.isBlank() ? null : logo;
+    }
+
+    /**
+     * Module 03 P4: the served URL of a stored logo sent back unchanged keeps the stored logo; otherwise as before (a
+     * changed base64 logo replaces it and the stored copy is dropped by the caller; the migration job stores it again).
+     */
+    private static String keepLogo(String logo, String current) {
+        return com.leads.tenant.logo.LogoService.isServedUrl(logo) ? current : validLogo(logo, current);
     }
 
     /** On update only a CHANGED logo is checked: an old stored value sent back unchanged must not block other edits. */
@@ -224,7 +237,9 @@ public class TenantManagementService {
         }
         branch.setDefaultCurrency(dto.getDefaultCurrency());
         branch.setDefaultVatPercent(dto.getDefaultVatPercent());
-        branch.setLogoUrl(validLogo(dto.getLogoUrl(), branch.getLogoUrl()));
+        String branchLogo = keepLogo(dto.getLogoUrl(), branch.getLogoUrl());
+        if (!java.util.Objects.equals(branchLogo, branch.getLogoUrl())) { branch.setLogoKey(null); branch.setLogoHash(null); }
+        branch.setLogoUrl(branchLogo);
         branch.setAddress(dto.getAddress());
         branch.setTrnNumber(dto.getTrnNumber());
         branch.setQuotationTerms(dto.getQuotationTerms());
@@ -552,7 +567,7 @@ public class TenantManagementService {
                 .code(o.getCode())
                 .slug(o.getSlug())
                 .subscriptionPlan(o.getSubscriptionPlan())
-                .logoUrl(o.getLogoUrl())
+                .logoUrl(logos.display(com.leads.tenant.logo.LogoService.Kind.ORGANIZATION, o.getId(), o.getId(), o.getLogoUrl(), o.getLogoKey(), o.getLogoHash()))
                 .isActive(o.getIsActive())
                 .createdAt(o.getCreatedAt())
                 .build();
@@ -567,7 +582,7 @@ public class TenantManagementService {
                 .code(c.getCode())
                 .taxNumber(c.getTaxNumber())
                 .currency(c.getCurrency())
-                .logoUrl(c.getLogoUrl())
+                .logoUrl(logos.display(com.leads.tenant.logo.LogoService.Kind.COMPANY, c.getId(), c.getOrganization().getId(), c.getLogoUrl(), c.getLogoKey(), c.getLogoHash()))
                 .timezone(c.getTimezone())
                 .isActive(c.getIsActive())
                 .createdAt(c.getCreatedAt())
@@ -588,7 +603,7 @@ public class TenantManagementService {
                 .ipRestrictionEnabled(b.getIpRestrictionEnabled())
                 .defaultCurrency(b.getDefaultCurrency())
                 .defaultVatPercent(b.getDefaultVatPercent())
-                .logoUrl(b.getLogoUrl())
+                .logoUrl(logos.display(com.leads.tenant.logo.LogoService.Kind.BRANCH, b.getId(), b.getCompany().getOrganization().getId(), b.getLogoUrl(), b.getLogoKey(), b.getLogoHash()))
                 .address(b.getAddress())
                 .trnNumber(b.getTrnNumber())
                 .quotationTerms(b.getQuotationTerms())

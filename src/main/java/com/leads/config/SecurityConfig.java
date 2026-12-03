@@ -118,6 +118,8 @@ public class SecurityConfig {
                                 "/public/invitations/*", "/api/v1/public/invitations/*",
                                 // Module 03 P2: tenant export download (the HMAC-signed, 24 h link is the credential).
                                 "/public/exports/*/download", "/api/v1/public/exports/*/download",
+                                // Module 03 P4 (Step 8.1): stored logos for <img> tags (no JWT; printed on quotations anyway).
+                                "/public/logos/*/*", "/api/v1/public/logos/*/*",
                                 // Step 6.2: bounce/complaint notices, authenticated by their HMAC signature.
                                 "/email/webhook/bounce", "/api/v1/email/webhook/bounce",
                                 "/whatsapp/webhook", "/api/v1/whatsapp/webhook",

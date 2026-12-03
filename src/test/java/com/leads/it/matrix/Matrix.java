@@ -57,7 +57,9 @@ public final class Matrix {
             com.leads.flags.FeatureFlag.PRODUCTS_COMPANY_WIDE_WRITES,
             com.leads.flags.FeatureFlag.DELIVERY_SETTINGS_COMPANY_WIDE_WRITES,
             // Module 18: the matrix runs the short-transaction AI paths (their scope checks are the new code).
-            com.leads.flags.FeatureFlag.AI_SHORT_TRANSACTIONS);
+            com.leads.flags.FeatureFlag.AI_SHORT_TRANSACTIONS,
+            // Module 03 P4: the logo upload / delete rows need logo storage on (off it answers 404 for everyone).
+            com.leads.flags.FeatureFlag.TENANT_LOGO_STORAGE);
 
     public static void flagsOn(com.leads.flags.FeatureFlags flags, com.leads.it.fixture.TenantFixture f) {
         for (var flag : FLAGS_ON) for (char o : new char[]{'A', 'B', 'S', 'P'}) flags.setOverride(flag, f.org(o), true, "it-test", "isolation matrix");

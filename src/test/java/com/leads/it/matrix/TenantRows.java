@@ -84,6 +84,40 @@ final class TenantRows {
                     return put("/tenant/branches/{id}/reactivate", branch);
                 }).onlyFor(MANAGERS).deniedFor(AGENTS),
 
+                // ---- logos and reference data (module 03 P4, Step 8.1; flag tenant.logo_storage on in Matrix.FLAGS_ON) ----------
+                EndpointSpec.of("POST /tenant/organizations/{id}/logo", ORG, (f, s, p) -> {
+                    Long org = f.org(s.org());
+                    p.watch(() -> f.state(Organization.class, org, o -> String.valueOf(o.getLogoKey())));
+                    return multipart("/tenant/organizations/{id}/logo", org).file(png());
+                }).onlyFor(Persona.ORG_ADMIN).deniedFor(Persona.COMPANY_MGR, Persona.BRANCH_MGR),
+                EndpointSpec.of("DELETE /tenant/organizations/{id}/logo", ORG, (f, s, p) -> {
+                    Long org = f.org(s.org());
+                    p.watch(() -> f.state(Organization.class, org, o -> String.valueOf(o.getLogoUrl()).length() + "|" + o.getLogoKey()));
+                    return delete("/tenant/organizations/{id}/logo", org);
+                }).onlyFor(Persona.ORG_ADMIN).deniedFor(Persona.COMPANY_MGR, Persona.BRANCH_MGR),
+                EndpointSpec.of("POST /tenant/companies/{id}/logo", COMPANY_WIDE, (f, s, p) -> {
+                    Long company = f.company(s);
+                    p.watch(() -> f.state(Company.class, company, c -> String.valueOf(c.getLogoKey())));
+                    return multipart("/tenant/companies/{id}/logo", company).file(png());
+                }).onlyFor(MANAGERS),
+                EndpointSpec.of("DELETE /tenant/companies/{id}/logo", COMPANY_WIDE, (f, s, p) -> {
+                    Long company = f.company(s);
+                    p.watch(() -> f.state(Company.class, company, c -> String.valueOf(c.getLogoUrl()).length() + "|" + c.getLogoKey()));
+                    return delete("/tenant/companies/{id}/logo", company);
+                }).onlyFor(MANAGERS),
+                EndpointSpec.of("POST /tenant/branches/{id}/logo", BRANCH, (f, s, p) -> {
+                    Long branch = f.freshBranch(s, true);
+                    p.watch(() -> f.state(Branch.class, branch, b -> String.valueOf(b.getLogoKey())));
+                    return multipart("/tenant/branches/{id}/logo", branch).file(png());
+                }).onlyFor(MANAGERS).deniedFor(AGENTS),
+                EndpointSpec.of("DELETE /tenant/branches/{id}/logo", BRANCH, (f, s, p) -> {
+                    Long branch = f.freshBranch(s, true);
+                    p.watch(() -> f.state(Branch.class, branch, b -> String.valueOf(b.getLogoUrl()).length() + "|" + b.getLogoKey()));
+                    return delete("/tenant/branches/{id}/logo", branch);
+                }).onlyFor(MANAGERS).deniedFor(AGENTS),
+                EndpointSpec.of("GET /tenant/reference-data", ORG,
+                        (f, s, p) -> get("/tenant/reference-data").param("organizationId", str(f.org(s.org())))),
+
                 // ---- trusted IPs -------------------------------------------------------------------
                 EndpointSpec.of("GET /tenant/branches/{branchId}/trusted-ips", BRANCH,
                         (f, s, p) -> get("/tenant/branches/{branchId}/trusted-ips", f.branch(s)))
@@ -175,6 +209,12 @@ final class TenantRows {
 
     /** {@code TenantFixture.state} renders a null field as "null"; send a real JSON null instead (a "null" logo broke PDFs). */
     private static String orNull(String value) { return "null".equals(value) ? null : value; }
+
+    /** A valid 1 x 1 PNG (logo upload rows). */
+    static org.springframework.mock.web.MockMultipartFile png() {
+        return new org.springframework.mock.web.MockMultipartFile("file", "logo.png", "image/png", java.util.Base64.getDecoder().decode(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="));
+    }
 
     /** A number no other call in this run has used (codes, role names, IPs). */
     private static int unique(com.leads.it.fixture.TenantFixture f) {

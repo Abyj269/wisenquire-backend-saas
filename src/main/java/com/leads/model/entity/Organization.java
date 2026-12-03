@@ -61,6 +61,14 @@ public class Organization {
     @Column(columnDefinition = "LONGTEXT")
     private String logoUrl;
 
+    /** Module 03 P4: the logo's object-storage key (null = not stored yet; logo_url then holds the base64 data URI). */
+    @Column(name = "logo_key", length = 255)
+    private String logoKey;
+
+    /** First 16 hex characters of the logo's SHA-256 (cache buster in the served URL). */
+    @Column(name = "logo_hash", length = 16)
+    private String logoHash;
+
     @OneToMany(mappedBy = "organization", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
     private List<Company> companies = new ArrayList<>();

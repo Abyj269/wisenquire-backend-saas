@@ -103,3 +103,25 @@ UPDATE organizations SET status = 'ACTIVE', status_changed_at = NOW(6), deleted_
 - `APP_STORAGE_TYPE=local` (default): files in `APP_STORAGE_LOCAL_DIR` (default `<user home>/wisenquire-files`). On the live WAR server make sure that folder is on a disk with space and is backed up or excluded on purpose.
 - `APP_STORAGE_TYPE=s3`: `APP_STORAGE_S3_ENDPOINT` (empty = AWS), `_REGION`, `_BUCKET`, `_ACCESS_KEY`, `_SECRET_KEY`, `_PATH_STYLE` (true for SeaweedFS/MinIO). Staging uses SeaweedFS (`object-storage`).
 - Keys: `org/{orgId}/exports/{exportId}.zip`.
+
+## Logos in object storage (module 03 P4, Step 8.1)
+- **Switch:** flag `tenant.logo_storage` (V115), default **OFF**, per organization. Off = base64 logos in `logo_url`, exactly as before.
+- **On:** the logo pickers upload at once (`POST /tenant/{organizations|companies|branches}/{id}/logo`, PNG or JPEG checked by
+  content, at most 400 KB; `DELETE` removes it). Stored at `org/{orgId}/branding/{kind}-{id}-{hash}.{png|jpg}` in the
+  configured file store (local disk or S3-compatible); served at `public/logos/{kind}/{id}?v={hash}` (public, no JWT, cached
+  30 days). The API returns that URL as `logoUrl`; the frontend loads it through its API address.
+- **Expand step (dual write):** `logo_url` still gets the data URI, so turning the flag off restores the old behaviour at once.
+  Contract later (separate step): stop writing `logo_url` and drop it once every organization has been migrated for 2 weeks.
+- **Migration job `tenant-logo-migration`** (hourly at :40 India time, ShedLock): copies existing base64 logos of organizations
+  with the flag on into storage (200 rows per table per run; safe to repeat). A `logo_url` that is not a PNG / JPEG data URI is
+  left as it is (warning in the log). Kill switch `tenant.logo-migration.enabled=false`.
+- **Quotation PDF:** the stored logo is read from storage before the PDF's transaction (hard rule 2) and inlined; if that fails
+  the base64 logo is used.
+- **CSP:** when the API is on another origin, `CSP_CONNECT_EXTRA` (frontend container) now also applies to `img-src`.
+- **Check:** `SELECT id, logo_key IS NOT NULL AS stored, LEFT(logo_url, 22) FROM companies WHERE organization_id = ?;`
+- **Rollback:** flag off for the org. Stored files stay (harmless); `logo_url` still holds every logo.
+
+## Currency and timezone lists (Step 8.1)
+`GET /tenant/reference-data` gives the company / branch forms their currencies (INR and AED first), the 7 supported timezones
+and the defaults for a new company (billing country AE -> AED / Asia/Dubai, otherwise INR / Asia/Kolkata). The frontend keeps its
+built-in lists as a fallback; older zones are still listed while `tenant.timezone_allowlist` is off.

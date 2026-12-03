@@ -56,6 +56,7 @@ public class AuthService {
     private final com.leads.platform.LegacySuperAdmin legacySuper;
     private final org.springframework.jdbc.core.JdbcTemplate jdbc;
     private final com.leads.signup.LegalService legal;
+    private final com.leads.tenant.logo.LogoService logos;
 
     /** Module 20 (Step 6.9a): the login answer for a user who just finished sign-up (same rules as a password login). */
     public AuthResponse sessionFor(User user, String clientIp) {
@@ -362,7 +363,7 @@ public class AuthService {
                         .id(c.getId())
                         .name(c.getName())
                         .code(c.getCode())
-                        .logoUrl(c.getLogoUrl())
+                        .logoUrl(logos.display(com.leads.tenant.logo.LogoService.Kind.COMPANY, c.getId(), c.getOrganization().getId(), c.getLogoUrl(), c.getLogoKey(), c.getLogoHash()))
                         .timezone(c.getTimezone())
                         .build())
                 .collect(Collectors.toList());

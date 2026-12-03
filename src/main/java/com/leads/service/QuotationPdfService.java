@@ -54,13 +54,21 @@ public class QuotationPdfService {
 
     /** @param printedBy the user actually generating this PDF right now (download, or the sender for a WhatsApp send) — stamped on the footer, independent of who originally created the quotation. */
     public byte[] render(Quotation quotation, User printedBy) {
+        return render(quotation, printedBy, null);
+    }
+
+    /**
+     * @param storedLogo module 03 P4: the stored logo already read from object storage as a data URI (by
+     *                   LogoService.pdfLogo, outside any transaction); null = the base64 logo kept in logo_url, as before.
+     */
+    public byte[] render(Quotation quotation, User printedBy, String storedLogo) {
         Branch branch = quotation.getLead().getBranch();
 
         Context context = new Context();
         context.setVariable("company", quotation.getCompany());
         context.setVariable("quotation", quotation);
         context.setVariable("items", quotation.getItems());
-        String logo = printableLogo(firstNonBlank(branch.getLogoUrl(), quotation.getCompany().getLogoUrl()));
+        String logo = storedLogo != null ? storedLogo : printableLogo(firstNonBlank(branch.getLogoUrl(), quotation.getCompany().getLogoUrl()));
         context.setVariable("letterheadLogoUrl", logo);
         context.setVariable("letterheadTrnNumber", firstNonBlank(branch.getTrnNumber(), quotation.getCompany().getTaxNumber()));
         context.setVariable("branchAddress", branch.getAddress());

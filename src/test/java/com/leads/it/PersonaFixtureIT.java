@@ -96,7 +96,8 @@ class PersonaFixtureIT extends AbstractIntegrationTest {
         // Step 7.2: + 6 tenant billing endpoints (matrix rows) + 18 platform billing endpoints (exempt) = 279.
         // Step 7.2 part B: + 5 platform billing endpoints (payments, events, job runs) + the payment webhook (exempt) = 285.
         // Step 7.3: + GET /billing/plans (matrix rows) + PUT /platform/plans/{code} (exempt) = 287.
-        assertEquals(287, EndpointCatalog.discover(mappings).size());
+        // Step 8.1: + 6 logo upload / delete + GET /tenant/reference-data (matrix rows) + GET /public/logos/{kind}/{id} (exempt) = 295.
+        assertEquals(295, EndpointCatalog.discover(mappings).size());
     }
 
 
