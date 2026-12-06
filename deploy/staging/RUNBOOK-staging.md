@@ -181,3 +181,10 @@ their own display name, colours and login message, turns `branding.runtime` on f
 endpoint (and that an unknown slug gets the default), then runs Playwright `e2e/branding.spec.ts`: each tenant's
 `/t/{slug}/login`, sign-in as t01, logout, sign-in as t02 in the same tab, no t01 data left, and every API call carrying
 the right `X-Tenant-Slug`. Branding and flag overrides are removed at the end. Details: `docs/runbooks/branding.md`.
+
+## Manual testing
+`bash scripts/manual-test.sh` (undo with `--off`) switches on the platform console (`platform.realm`, with platform
+users `platform.admin@`, `support@`, `finance@platform.manual.test`, password `SEED_USER_PASSWORD`), public sign-up,
+branding for t01 / t02, and invoicing / BYO setup / costs for t04. Users, addresses and flows: `MANUAL-TESTING.md`.
+Run `--off` before the e2e scripts that expect the defaults (e2e-platform, e2e-signup, e2e-branding restore their own
+flags, but platform.realm stays ON while the manual setup is on).

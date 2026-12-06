@@ -48,5 +48,6 @@ echo "== Playwright: two tenants, one build"
 (cd "$FRONTEND" && E2E_BASE="$BASE" E2E_PASSWORD="$SEED_USER_PASSWORD" \
   E2E_SLUG_A="$SLUG_A" E2E_EMAIL_A="$EMAIL_A" E2E_NAME_A="Alpha Motors E2E" E2E_COLOR_A="#0a7f5a" \
   E2E_SLUG_B="$SLUG_B" E2E_EMAIL_B="$EMAIL_B" E2E_NAME_B="Bravo Clinics E2E" E2E_COLOR_B="#6d28d9" \
+  E2E_CURRENCY_A="${E2E_CURRENCY_A:-INR}" E2E_TZ_A="${E2E_TZ_A:-Asia/Kolkata}" E2E_CURRENCY_B="${E2E_CURRENCY_B:-AED}" E2E_TZ_B="${E2E_TZ_B:-Asia/Dubai}" \
   npx playwright test -c e2e/playwright.config.ts branding)
 echo "PASS"
