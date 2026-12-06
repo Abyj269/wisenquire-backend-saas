@@ -49,8 +49,25 @@ spring:
     # Module blocks (00-INDEX) are not applied in number order: a lower, not-yet-applied version must still run.
     out-of-order: true
 
+  # Safety (2026-12-06): moved here from application.yml, so other profiles never get them silently.
+  mail:
+    username: ${SMTP_USERNAME:demo.leadsystem@gmail.com}
+
+# Developer-only features need the developer-machine marker APP_DEV_MACHINE=true (set in .vscode/launch.json).
+# A server that runs this profile by accident (no SPRING_PROFILES_ACTIVE) gets neither the login code in the API
+# response nor the API docs, and DevProfileWarning logs how to switch it to prod (docs/runbooks/live-tomcat.md).
+springdoc:
+  api-docs:
+    enabled: ${APP_DEV_MACHINE:false}
+  swagger-ui:
+    enabled: ${APP_DEV_MACHINE:false}
+
 app:
   security:
+    # The first login DataInitializer seeds on an empty database (dev-only defaults; prod sets SUPER_ADMIN_*).
+    super-admin:
+      email: ${SUPER_ADMIN_EMAIL:akhil@germanparts.ae}
+      password: ${SUPER_ADMIN_PASSWORD:Admin@123}
     otp:
-      # Dev convenience — must be false in prod (see application-prod.yml).
-      expose-in-response: true
+      # Dev convenience, only on a developer machine (APP_DEV_MACHINE=true); false in prod (application-prod.yml).
+      expose-in-response: ${APP_DEV_MACHINE:false}

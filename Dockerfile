@@ -42,8 +42,11 @@ USER app
 # - Flyway is a separate pre-deploy step (migrate, com.leads.tools.MigrateMain), not run by app containers.
 # - Management port 9090: health + Prometheus for the internal network only. Never publish it.
 # - Log lines carry the tenant MDC (orgId, userId, traceId).
+# - APP_SAFETY_STRICT=true: refuse to start with staging-only settings (Turnstile test key, MX check off, default
+#   verify token, no platform key). Local staging and CI set it to false (they use test keys on purpose).
 ENV JAVA_TOOL_OPTIONS="-Duser.timezone=Asia/Dubai -XX:MaxRAMPercentage=75" \
     SPRING_PROFILES_ACTIVE=prod \
+    APP_SAFETY_STRICT=true \
     SPRING_FLYWAY_ENABLED=false \
     MANAGEMENT_SERVER_PORT=9090 \
     DB_CONNECTION_TIME_ZONE=+04:00 \

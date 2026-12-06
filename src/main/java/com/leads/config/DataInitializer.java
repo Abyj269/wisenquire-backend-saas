@@ -37,15 +37,21 @@ public class DataInitializer implements CommandLineRunner {
     private final com.leads.flags.FeatureFlags flags;
     private final org.springframework.jdbc.core.JdbcTemplate jdbc;
 
-    @Value("${app.security.super-admin.email:akhil@germanparts.ae}")
+    @Value("${app.security.super-admin.email:}")
     private String superAdminEmail;
 
-    @Value("${app.security.super-admin.password:Admin@123}")
+    @Value("${app.security.super-admin.password:}")
     private String superAdminPassword;
 
     @Override
     @Transactional
     public void run(String... args) {
+        // Safety (2026-12-06): no built-in account any more. Without SUPER_ADMIN_EMAIL / SUPER_ADMIN_PASSWORD (prod
+        // env, or the windows-dev defaults) nothing is seeded; an empty database then has no first login.
+        if (superAdminEmail == null || superAdminEmail.isBlank() || superAdminPassword == null || superAdminPassword.isBlank()) {
+            log.warn("No first-login account configured (app.security.super-admin.email / password are empty): seeding skipped.");
+            return;
+        }
         // Module 21 (Step 6.7): with platform.realm ON the first login is a PLATFORM admin (platform_users; MFA is set
         // up at its first platform login), never a tenant-realm super-admin.
         if (flags.isOn(com.leads.flags.FeatureFlag.PLATFORM_REALM, null)) {

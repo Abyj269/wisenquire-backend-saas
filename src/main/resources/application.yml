@@ -38,7 +38,7 @@ spring:
   mail:
     host: ${SMTP_HOST:smtp.gmail.com}
     port: 587
-    username: ${SMTP_USERNAME:demo.leadsystem@gmail.com}
+    username: ${SMTP_USERNAME:}
     password: ${SMTP_PASSWORD:REPLACE_WITH_REAL_APP_PASSWORD}
     properties:
       mail:
@@ -122,14 +122,16 @@ app:
     otp:
       length: 4
       expiry-minutes: 5
+    # Step 9 safety (2026-12-06): no in-code default here any more; the dev defaults live in
+    # application-windows-dev.yml, prod sets SUPER_ADMIN_EMAIL / SUPER_ADMIN_PASSWORD. Empty = no seeding.
     # The one predefined login DataInitializer seeds on first boot, in every
     # profile including prod (it's idempotent — skips once any user exists).
     # Email is the login identity (no separate username). Override via env
     # vars for anything beyond local dev; rotate the password before any
     # real deployment.
     super-admin:
-      email: ${SUPER_ADMIN_EMAIL:akhil@germanparts.ae}
-      password: ${SUPER_ADMIN_PASSWORD:Admin@123}
+      email: ${SUPER_ADMIN_EMAIL:}
+      password: ${SUPER_ADMIN_PASSWORD:}
 
 # WhatsApp Business Cloud API Settings — per-branch/number credentials
 # (accessToken, phoneNumberId, appSecret, verifyToken) now live in the

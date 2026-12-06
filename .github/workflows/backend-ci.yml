@@ -132,6 +132,7 @@ jobs:
             echo "ADS_CREDENTIALS_ENCRYPTION_KEY=$(openssl rand -base64 32)"
             echo "SMTP_USERNAME=ci@example.test"; echo "SMTP_PASSWORD=ci-smtp-placeholder"
             echo "ALLOWED_ORIGINS=https://ci.wisenquire.example"
+            echo "APP_SAFETY_STRICT=false"   # CI runs with test settings on purpose (the image default is strict)
             echo "SMTP_HOST=127.0.0.1"; echo "SPRING_MAIL_PORT=1025"
             echo "SEED_USER_PASSWORD=Ci-$(openssl rand -hex 8)"
           } > ci.env

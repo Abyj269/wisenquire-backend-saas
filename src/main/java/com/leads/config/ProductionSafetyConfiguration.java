@@ -5,10 +5,18 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.core.env.Environment;
 import java.net.URI;
 
-/** Fail before startup can seed a predictable administrator account. */
+/**
+ * Fail before startup can seed a predictable administrator account. Safety (2026-12-06): further checks report
+ * settings that are fine for staging but wrong for real customers; they WARN by default (existing client servers keep
+ * starting) and stop the start-up only with {@code app.safety.strict=true} (APP_SAFETY_STRICT), which the SaaS
+ * container image sets.
+ */
 @Configuration
 @Profile("prod")
 public class ProductionSafetyConfiguration {
+
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(ProductionSafetyConfiguration.class);
+
     public ProductionSafetyConfiguration(Environment env) {
         String jwt = required(env, "JWT_SECRET");
         if (jwt.length() < 64 || jwt.equals("404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970")) {
@@ -35,7 +43,35 @@ public class ProductionSafetyConfiguration {
                 throw new IllegalStateException("Production origins must be exact HTTPS origins without paths or wildcards.");
             }
         }
+        enforce(softProblems(env), Boolean.parseBoolean(env.getProperty("app.safety.strict", "false")));
     }
+
+    /** Strict: refuse to start; otherwise one warning line. Returns the warning text (null when nothing to report). */
+    static String enforce(java.util.List<String> problems, boolean strict) {
+        if (problems.isEmpty()) return null;
+        String text = "Production settings to fix: " + String.join("; ", problems);
+        if (strict) throw new IllegalStateException(text + " (app.safety.strict=true)");
+        log.warn("{} (warning only; set APP_SAFETY_STRICT=true to refuse to start)", text);
+        return text;
+    }
+
+    /** Cloudflare Turnstile's published test keys always pass or always fail: never for real sign-ups. */
+    static boolean turnstileTestSecret(String secret) {
+        return secret != null && secret.matches("[123]x0{20,}[A-Z]{2}");
+    }
+
+    /** Settings that are acceptable on staging but not for real customers (each named, values never logged). */
+    static java.util.List<String> softProblems(Environment env) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        if (blank(env.getProperty("PLATFORM_JWT_SECRET"))) out.add("PLATFORM_JWT_SECRET is not set (the platform console cannot sign in)");
+        if (blank(env.getProperty("WHATSAPP_VERIFY_TOKEN"))) out.add("WHATSAPP_VERIFY_TOKEN is not set (the built-in default webhook verify token is in use)");
+        if ("turnstile".equalsIgnoreCase(env.getProperty("app.captcha.mode", "turnstile")) && turnstileTestSecret(env.getProperty("app.captcha.secret")))
+            out.add("TURNSTILE_SECRET is a Cloudflare test key");
+        if ("false".equalsIgnoreCase(env.getProperty("app.signup.mx-check", "true"))) out.add("SIGNUP_MX_CHECK=false (sign-ups without a mail server are accepted)");
+        return out;
+    }
+
+    private static boolean blank(String s) { return s == null || s.isBlank(); }
 
     private static String required(Environment env, String name) {
         String value = env.getProperty(name);

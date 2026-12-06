@@ -79,6 +79,8 @@ services:
     environment:
       <<: *backend-env
       # The prod profile runs unchanged (Dockerfile); ProductionSafetyConfiguration checks these.
+      # Staging uses test keys on purpose (Turnstile test secret, MX check off): the strict start-up check is off here.
+      APP_SAFETY_STRICT: ${APP_SAFETY_STRICT:-false}
       JWT_SECRET: ${JWT_SECRET}
       # Module 21: platform realm token key (scripts/up.sh adds it to an older .env).
       PLATFORM_JWT_SECRET: ${PLATFORM_JWT_SECRET:-}
