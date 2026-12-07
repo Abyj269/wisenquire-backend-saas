@@ -99,6 +99,20 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                             "This page was opened for another organization. Sign in on your organization's address."));
                     return;
                 }
+                // Module 20 (owner 2026-12-07): once the trial has ended, nothing but sign-in, Plan & Billing and the
+                // data export (402 TENANT_TRIAL_EXPIRED; the app shows the trial-ended page). Support sessions and the
+                // super admin are not stopped. Only TRIAL organizations are affected: existing clients are ACTIVE.
+                String path = request.getRequestURI().substring(request.getContextPath().length());
+                if (support.isEmpty() && !Boolean.TRUE.equals(user.getIsSuperAdmin())
+                        && com.leads.signup.TrialStatus.ended(org, java.time.LocalDateTime.now())
+                        && !com.leads.signup.TrialStatus.allowedAfterEnd(path)) {
+                    response.setStatus(com.leads.exception.ErrorCode.TENANT_TRIAL_EXPIRED.status.value());
+                    response.setContentType("application/json");
+                    response.setCharacterEncoding(java.nio.charset.StandardCharsets.UTF_8.name());
+                    response.getWriter().write(com.leads.exception.ErrorBodies.json(com.leads.exception.ErrorCode.TENANT_TRIAL_EXPIRED,
+                            "Your trial has ended. Choose a plan to continue."));
+                    return;
+                }
                 }
             }
         } catch (Exception ex) {

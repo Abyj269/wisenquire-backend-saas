@@ -29,6 +29,9 @@ if (-not $env:JAVA_HOME) { $env:JAVA_HOME = 'C:\Program Files\Java\jdk-21.0.12' 
 $env:SERVER_PORT = $port
 $env:SPRING_PROFILES_ACTIVE = 'windows-dev'
 $env:APP_DEV_MACHINE = 'true'
+# Local sign-up testing: no captcha, the verification link is shown on screen (APP_DEV_MACHINE), and room for many test sign-ups.
+if (-not $env:CAPTCHA_MODE) { $env:CAPTCHA_MODE = 'disabled' }
+foreach ($n in 'SIGNUP_LIMIT_PER_IP', 'SIGNUP_LIMIT_PER_NETWORK', 'SIGNUP_LIMIT_PER_DOMAIN') { if (-not [Environment]::GetEnvironmentVariable($n)) { [Environment]::SetEnvironmentVariable($n, '100') } }
 $env:DB_NAME = 'wisenquire_saas_database'
 $env:JAVA_TOOL_OPTIONS = '-Duser.timezone=Asia/Dubai'
 $env:SPRING_APPLICATION_JSON = @'
@@ -37,6 +40,7 @@ $env:SPRING_APPLICATION_JSON = @'
   "spring.datasource.hikari.data-source-properties.connectionTimeZone": "+04:00",
   "spring.datasource.hikari.data-source-properties.forceConnectionTimeZoneToSession": "true",
   "spring.mail.host": "127.0.0.1", "spring.mail.port": 1025, "spring.mail.username": "", "spring.mail.password": "",
+  "app.mail.from-address": "no-reply@wisenquire.local",
   "spring.mail.properties.mail.smtp.auth": "false", "spring.mail.properties.mail.smtp.starttls.enable": "false"
 }
 '@

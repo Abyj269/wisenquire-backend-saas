@@ -24,12 +24,15 @@ if (exec 3<>"/dev/tcp/127.0.0.1/$PORT") 2>/dev/null; then
 fi
 export SERVER_PORT=$PORT
 export SPRING_PROFILES_ACTIVE=windows-dev APP_DEV_MACHINE=true DB_NAME=$DB
+# Local sign-up testing: no captcha, the verification link is shown on screen (APP_DEV_MACHINE), and room for many test sign-ups.
+export CAPTCHA_MODE="${CAPTCHA_MODE:-disabled}" SIGNUP_LIMIT_PER_IP="${SIGNUP_LIMIT_PER_IP:-100}" SIGNUP_LIMIT_PER_NETWORK="${SIGNUP_LIMIT_PER_NETWORK:-100}" SIGNUP_LIMIT_PER_DOMAIN="${SIGNUP_LIMIT_PER_DOMAIN:-100}"
 export JAVA_TOOL_OPTIONS="-Duser.timezone=Asia/Dubai"
 export SPRING_APPLICATION_JSON='{
   "spring.datasource.url": "jdbc:mysql://127.0.0.1:3306/wisenquire_saas_database?useSSL=false&allowPublicKeyRetrieval=true&characterEncoding=UTF-8&useUnicode=true&cachePrepStmts=true&prepStmtCacheSize=250&prepStmtCacheSqlLimit=2048",
   "spring.datasource.hikari.data-source-properties.connectionTimeZone": "+04:00",
   "spring.datasource.hikari.data-source-properties.forceConnectionTimeZoneToSession": "true",
   "spring.mail.host": "127.0.0.1", "spring.mail.port": 1025, "spring.mail.username": "", "spring.mail.password": "",
+  "app.mail.from-address": "no-reply@wisenquire.local",
   "spring.mail.properties.mail.smtp.auth": "false", "spring.mail.properties.mail.smtp.starttls.enable": "false"
 }'
 echo "== Backend on http://localhost:$PORT with $DB (Ctrl+C stops it). Frontend: cd wse_leads_saas_frontend && npm start -> http://localhost:4201"

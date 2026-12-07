@@ -34,6 +34,8 @@ public class UserProfileDto {
     private List<BranchScopeDto> allowedBranches;
     /** Module 20 (Step 6.9a): legal documents to accept before using the app; the frontend blocks until done. */
     private List<com.leads.signup.LegalService.PendingAcceptance> pendingAcceptances;
+    /** Module 20 (2026-12-07): the organization's trial (banner, Getting started, the ended-trial page); null when not in a trial. */
+    private com.leads.signup.TrialStatus.TrialInfo trial;
     private Map<String, PermissionSetDto> permissions; // moduleName -> {canView, canAdd, canEdit, canDelete, canExport, canApprove, canAssign, canPrint}
 
     @Getter

@@ -18,7 +18,9 @@
    1. the input;
    2. the current TERMS and PRIVACY accepted;
    3. Turnstile;
-   4. limits per day: 3 per IP, 10 per /24, 5 per email domain (`SIGNUP_LIMIT_*`). Over the limit → 429;
+   4. limits per day: 3 per IP, 10 per /24, 5 per email domain (`SIGNUP_LIMIT_*`). Over the limit → 429.
+      Free-mail providers (Gmail, Outlook/Hotmail, Yahoo, iCloud, Zoho, Rediffmail, …; list `SignupRules.FREE_MAIL`)
+      are exempt from the per-domain limit: a business email is **not** required (owner decision 2026-12-07);
    5. disposable or undeliverable domain → 400.
 
    It then stores a pending sign-up and sends the verification email through the outbox. The answer is always
@@ -40,6 +42,43 @@
    SELECT created_at, entity_id AS outcome, ip FROM audit_log WHERE entity_type = 'signup' ORDER BY id DESC LIMIT 50;
    SELECT outcome, COUNT(*) FROM signup_attempts WHERE at > NOW() - INTERVAL 1 DAY GROUP BY outcome;   -- spikes
    ```
+
+## One email = one account
+`users.email` is unique (case-insensitive) on the whole platform. Sign-up (at the request and again at the link),
+invitations (at invite and at accept) and the tenant admin's "Set a password now" / edit user all refuse an email that
+already has an account. Sign-up never says so on screen (the address gets an "account exists" email instead); the
+others answer 409 "This email already has an account."
+
+## Developer machine (2026-12-07)
+- With `APP_DEV_MACHINE=true` (windows-dev profile), `app.signup.dev-link-in-response` is on: `POST /public/signup` and
+  `/public/signup/resend` answer 202 with `{devVerifyLink}` and send **no** verification email; the sign-up page shows
+  "open the confirmation link" (development builds only). Same rule as the login code (`app.security.otp.expose-in-response`).
+  Always `false` in `application-prod.yml`.
+- `deploy/local/run-local.sh` / `.ps1` and `.vscode/launch.json` also set `CAPTCHA_MODE=disabled` and the three
+  `SIGNUP_LIMIT_*` to 100, so sign-up can be tried many times on one PC. The MX check stays on (use a real domain).
+- Fix 2026-12-07: the mail-server check asked DNS for MX, A and AAAA in one query; Java sends that as an ANY query,
+  which many resolvers answer empty (RFC 8482), so every domain (gmail.com too) was refused as "no mail server".
+  It now asks one type at a time.
+
+## Trial status and the end of the trial (owner decision 2026-12-07, no flag)
+- `GET /auth/profile` (and the login answer) carry `trial` for organizations in status TRIAL: `endsAt`, `daysLeft`,
+  `expired`, and the limits when `entitlements.trial_limits` is on. Other organizations (existing clients are ACTIVE) get
+  nothing, so nothing changes for them.
+- **App:** a banner above every page ("Free trial · N days left · ends <date>", amber in the last 3 days, "View plans"
+  for billing users) and a trial box on Getting started.
+- **After `trial_ends_at`:** `JwtAuthenticationFilter` answers **402 `TENANT_TRIAL_EXPIRED`** to every tenant call,
+  reads included, except `/auth/**`, `/billing/**` (not the webhook), `/me/**`, `/public/**` and
+  `/tenant/organizations/{id}/exports[/{id}]` (`TrialStatus.allowedAfterEnd`). Platform staff and support sessions are
+  not blocked. The app sends every page except Plan & Billing to `/account/trial-ended` (end date, View plans, Sign out,
+  data export for org admins).
+- **Reopen an org:** extend the trial or change the plan in the platform console (status ACTIVE).
+
+## Invitations on a developer machine (2026-12-07)
+- `app.invite.dev-link-in-response` (on with `APP_DEV_MACHINE=true`, always `false` in `application-prod.yml`): invite and
+  resend answer with `devInviteLink` and queue **no** email; the Invitations panel shows the link with "Copy link".
+- Resend revokes the old invitation and creates a new one; the list shows only the newest invitation per email.
+- Fix: `deploy/local/run-local.*` now set `app.mail.from-address`; without it every outbox email failed with
+  "Illegal address".
 
 ## Captcha: Cloudflare Turnstile (owner decision 2026-11-30)
 - **Settings:**

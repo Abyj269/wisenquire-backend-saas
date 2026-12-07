@@ -69,6 +69,12 @@ app:
     otp:
       # The OTP must only ever reach the user by email in prod.
       expose-in-response: false
+  signup:
+    # The sign-up verification link must only ever reach the user by email in prod.
+    dev-link-in-response: false
+  invite:
+    # Invitation links must only ever reach the invitee by email in prod.
+    dev-link-in-response: false
 
 # F-7 (plan Phase 0): no public API map in production. Swagger UI and the
 # OpenAPI JSON stay available in windows-dev.

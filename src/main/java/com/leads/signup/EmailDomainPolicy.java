@@ -7,7 +7,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 import javax.naming.directory.Attribute;
-import javax.naming.directory.Attributes;
 import javax.naming.directory.InitialDirContext;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
@@ -84,9 +83,10 @@ public class EmailDomainPolicy {
             env.put("com.sun.jndi.dns.timeout.retries", "1");
             InitialDirContext dns = new InitialDirContext(env);
             try {
-                Attributes attrs = dns.getAttributes(domain, new String[]{"MX", "A", "AAAA"});
+                // One query per type: asking JNDI for several types at once sends a single ANY query, which many
+                // resolvers answer with nothing (RFC 8482), so every domain looked like it had no mail server.
                 for (String type : new String[]{"MX", "A", "AAAA"}) {
-                    Attribute a = attrs.get(type);
+                    Attribute a = dns.getAttributes(domain, new String[]{type}).get(type);
                     if (a != null && a.size() > 0) return Verdict.ALLOWED;
                 }
                 return Verdict.NO_MAIL_SERVER;

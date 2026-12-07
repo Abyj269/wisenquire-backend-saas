@@ -94,13 +94,21 @@ class TenantLifecycleIT extends AbstractIntegrationTest {
     }
 
     @Test
-    void anExpiredTrialIsReadOnlyAtOnce() throws Exception {
+    void anExpiredTrialKeepsOnlySignInBillingAndTheExport() throws Exception {
+        // Owner 2026-12-07: after the trial nothing else can be used, not even read (was: read-only).
         Map<String, Long> ids = fixture.disposableOrg("trial-ro");
         long org = ids.get("org");
         jdbc.update("UPDATE organizations SET status = 'TRIAL', trial_ends_at = NOW(6) - INTERVAL 1 HOUR WHERE id = ?", org);
         String token = adminToken(ids.get("admin"));
         assertEquals(402, write(org, token), "TENANT_TRIAL_EXPIRED");
-        assertEquals(200, read(org, token), "reads still work");
+        assertEquals(402, read(org, token), "reads are stopped too");
+        assertEquals(200, status(get("/auth/profile"), token), "the session still works");
+        assertEquals(200, status(get("/billing/profile"), token), "Plan & Billing still works");
+        assertEquals(200, status(get("/tenant/organizations/{id}/exports", org), token), "the data export still works");
+    }
+
+    private int status(org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder req, String token) throws Exception {
+        return mvc.perform(req.header("Authorization", "Bearer " + token)).andReturn().getResponse().getStatus();
     }
 
     @Test

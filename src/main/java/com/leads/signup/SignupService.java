@@ -70,6 +70,13 @@ public class SignupService {
     private final int perDomain;
     private static final SecureRandom RANDOM = new SecureRandom();
 
+    /**
+     * Developer machine only (APP_DEV_MACHINE=true, like app.security.otp.expose-in-response): the verification link is
+     * returned in the 202 answer and shown on screen instead of being emailed. Always false in prod (application-prod.yml).
+     */
+    @Value("${app.signup.dev-link-in-response:false}")
+    private boolean devLinkInResponse;
+
     public SignupService(JdbcTemplate jdbc, FeatureFlags flags, CaptchaVerifier captcha, EmailDomainPolicy domains, LegalService legal,
                          ProvisioningService provisioning, UserRepository users, PasswordEncoder passwords, EmailOutbox outbox, AuthService auth,
                          RequestRateLimiter limiter, ObjectMapper json, PlatformTransactionManager txm,
@@ -139,7 +146,8 @@ public class SignupService {
                 state, gstin, ProvisioningService.zoneFor(country, zone));
     }
 
-    public void signup(SignupRequest r, String clientIp, String userAgent) {
+    /** @return the verification link only on a developer machine (devLinkInResponse) for a new sign-up; otherwise null. */
+    public String signup(SignupRequest r, String clientIp, String userAgent) {
         requireOpen();
         Clean c = validate(r);
         List<Long> legalIds = legal.requireSignupAcceptance(r.acceptedDocs());
@@ -148,17 +156,17 @@ public class SignupService {
         String domain = EmailDomainPolicy.domainOf(c.email());
         String prefix = SignupRules.ipPrefix(clientIp);
         String ip = clientIp == null ? "unknown" : clientIp;
-        if (count("ip", ip) >= perIp || count("ip_prefix", prefix) >= perPrefix || count("email_domain", domain) >= perDomain) {
+        if (count("ip", ip) >= perIp || count("ip_prefix", prefix) >= perPrefix || (!SignupRules.freeMailDomain(domain) && count("email_domain", domain) >= perDomain)) {
             attempt(ip, prefix, domain, "RATE_LIMITED");
             throw new ApiException(ErrorCode.RATE_LIMITED, "Too many sign-ups. Please try again tomorrow or contact us.");
         }
         EmailDomainPolicy.Verdict verdict = domains.check(c.email());   // DNS, no transaction open
         if (verdict == EmailDomainPolicy.Verdict.DISPOSABLE || verdict == EmailDomainPolicy.Verdict.NO_MAIL_SERVER) {
             attempt(ip, prefix, domain, "BLOCKED_" + verdict.name());
-            throw invalid("email", "This email address cannot be used to sign up. Please use your business email.");
+            throw invalid("email", "This email address cannot be used to sign up. Please use another email address.");
         }
         String passwordHash = passwords.encode(r.password());
-        tx.executeWithoutResult(s -> {
+        return tx.execute(s -> {
             attempt(ip, prefix, domain, verdict == EmailDomainPolicy.Verdict.DNS_UNAVAILABLE ? "ACCEPTED_DNS_UNAVAILABLE" : "ACCEPTED");
             jdbc.update("DELETE FROM pending_signups WHERE expires_at < NOW(6) - INTERVAL 7 DAY");
             jdbc.update("DELETE FROM signup_attempts WHERE at < NOW(6) - INTERVAL 30 DAY");
@@ -166,7 +174,7 @@ public class SignupService {
                 // Never say so on screen: the account holder gets a notice by email instead.
                 outbox.enqueue(c.email(), MailTemplate.ACCOUNT_EXISTS, Map.of("link", publicUrl.replaceAll("/+$", "") + "/login"));
                 audit("POST /public/signup", "EXISTING_EMAIL", ip);
-                return;
+                return null;
             }
             jdbc.update("DELETE FROM pending_signups WHERE email = ? AND consumed_at IS NULL", c.email());
             Map<String, Object> details = new LinkedHashMap<>();
@@ -182,34 +190,36 @@ public class SignupService {
             details.put("timezone", c.timezone());
             details.put("legalDocumentIds", legalIds);
             details.put("userAgent", userAgent == null ? null : userAgent.substring(0, Math.min(255, userAgent.length())));
-            sendVerification(c.email(), details);
+            String link = sendVerification(c.email(), details);
             audit("POST /public/signup", "PENDING", ip);
+            return link;
         });
     }
 
-    /** A new link for a waiting sign-up; always 202 (rate-limited per email and IP). */
-    public void resend(String rawEmail, String clientIp) {
+    /** A new link for a waiting sign-up; always 202 (rate-limited per email and IP). Returns the link only on a developer machine. */
+    public String resend(String rawEmail, String clientIp) {
         requireOpen();
         String email = SignupRules.normaliseEmail(rawEmail);
         limiter.check("signup-resend-ip:" + clientIp, 10, 3_600_000);
-        if (!SignupRules.validEmail(email)) return;
+        if (!SignupRules.validEmail(email)) return null;
         limiter.check("signup-resend:" + email, 3, 3_600_000);
-        tx.executeWithoutResult(s -> {
+        return tx.execute(s -> {
             List<Map<String, Object>> rows = jdbc.queryForList("SELECT id, details_json FROM pending_signups WHERE email = ? AND consumed_at IS NULL "
                     + "AND expires_at > NOW(6) ORDER BY id DESC LIMIT 1 FOR UPDATE", email);
-            if (rows.isEmpty()) return;
+            if (rows.isEmpty()) return null;
             try {
                 @SuppressWarnings("unchecked")
                 Map<String, Object> details = json.readValue((String) rows.get(0).get("details_json"), Map.class);
                 jdbc.update("DELETE FROM pending_signups WHERE email = ? AND consumed_at IS NULL", email);
-                sendVerification(email, details);
+                return sendVerification(email, details);
             } catch (Exception e) {
                 throw new IllegalStateException(e);
             }
         });
     }
 
-    private void sendVerification(String email, Map<String, Object> details) {
+    /** Stores the pending sign-up; emails the link, or (developer machine only) returns it instead. */
+    private String sendVerification(String email, Map<String, Object> details) {
         String token = token();
         try {
             jdbc.update("INSERT INTO pending_signups (token_hash, email, details_json, expires_at) VALUES (?, ?, ?, NOW(6) + INTERVAL " + TOKEN_HOURS + " HOUR)",
@@ -218,7 +228,9 @@ public class SignupService {
             throw new IllegalStateException(e);
         }
         String link = publicUrl.replaceAll("/+$", "") + "/verify-email?token=" + URLEncoder.encode(token, StandardCharsets.UTF_8);
+        if (devLinkInResponse) return link;
         outbox.enqueue(email, MailTemplate.VERIFY_EMAIL, Map.of("link", link, "minutes", TOKEN_HOURS * 60));
+        return null;
     }
 
     /** Creates the tenant once; then the owner's login answer. */

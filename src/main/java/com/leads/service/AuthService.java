@@ -57,6 +57,7 @@ public class AuthService {
     private final org.springframework.jdbc.core.JdbcTemplate jdbc;
     private final com.leads.signup.LegalService legal;
     private final com.leads.tenant.logo.LogoService logos;
+    private final com.leads.signup.TrialStatus trialStatus;
 
     /** Module 20 (Step 6.9a): the login answer for a user who just finished sign-up (same rules as a password login). */
     public AuthResponse sessionFor(User user, String clientIp) {
@@ -396,6 +397,7 @@ public class AuthService {
                 .dataScope(role.getDataScope() == null ? com.leads.model.enums.DataScope.LEVEL : role.getDataScope())
                 // Module 20: legal versions this user must (re-)accept before using the app (empty unless one requires it).
                 .pendingAcceptances(legal.pendingFor(user))
+                .trial(trialStatus.of(user.getOrganization()))
                 .allowedCompanies(companies)
                 .allowedBranches(branches)
                 .permissions(permissions)

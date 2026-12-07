@@ -71,3 +71,10 @@ app:
     otp:
       # Dev convenience, only on a developer machine (APP_DEV_MACHINE=true); false in prod (application-prod.yml).
       expose-in-response: ${APP_DEV_MACHINE:false}
+  signup:
+    # Same rule as the login code above: on a developer machine the sign-up verification link is shown on screen
+    # (returned in the 202 answer) instead of emailed. false in prod (application-prod.yml).
+    dev-link-in-response: ${APP_DEV_MACHINE:false}
+  invite:
+    # Same rule for invitations: the link is shown to the inviter instead of emailed. false in prod.
+    dev-link-in-response: ${APP_DEV_MACHINE:false}

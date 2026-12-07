@@ -460,6 +460,18 @@ public class TenantManagementService {
     }
 
     @Transactional
+    /**
+     * One email = one account on the whole platform (users.email is unique, case-insensitive). Says so clearly
+     * (409, like sign-up and invitations) instead of failing on the database's unique key.
+     */
+    private void requireUnusedEmail(String email, Long exceptUserId) {
+        if (email == null || email.isBlank()) return;
+        userRepo.findByEmail(email.trim())
+                .filter(other -> exceptUserId == null || !other.getId().equals(exceptUserId))
+                .ifPresent(other -> { throw new com.leads.exception.ApiException(com.leads.exception.ErrorCode.CONFLICT,
+                        "This email already has an account."); });
+    }
+
     public UserDto createUser(UserCreateRequest req) {
         // Scope first (module 03 P1): the target organization, then the role, before anything else.
         if (!access.isSuper(access.actor())) access.organization(req.getOrganizationId());
@@ -485,6 +497,7 @@ public class TenantManagementService {
 
         validateScopeIds(req.getAllowedCompanyIds(), req.getAllowedBranchIds(), companies, branches);
         delegation.user(req.getOrganizationId(), role, req.getIsSuperAdmin(), companies, branches, null);
+        requireUnusedEmail(req.getEmail(), null);
         User user = User.builder()
                 .organization(org)
                 .role(role)
@@ -536,6 +549,7 @@ public class TenantManagementService {
         if (access.isSuper(user) && (!Boolean.TRUE.equals(req.getIsSuperAdmin()) && role.getRoleLevel()!=RoleLevel.SUPER_ADMIN || Boolean.FALSE.equals(req.getIsActive()))) {
             throw new IllegalArgumentException("Platform administrators must remain active; use a separate secured administrator lifecycle procedure.");
         }
+        requireUnusedEmail(req.getEmail(), user.getId());
         user.setRole(role);
         user.setFirstName(req.getFirstName());
         user.setLastName(req.getLastName());

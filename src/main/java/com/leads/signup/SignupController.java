@@ -27,17 +27,22 @@ public class SignupController {
             + "(current TERMS and PRIVACY required), captchaToken (Cloudflare Turnstile)}. Always 202 when accepted, also for an email that "
             + "already has an account (that address gets a notice instead). 400 VALIDATION_FAILED (fields, captcha, disposable or "
             + "undeliverable domain); 429 RATE_LIMITED (3 per IP, 10 per /24, 5 per email domain per day); 404 FEATURE_DISABLED while "
-            + "signup.public is off.")
-    public ResponseEntity<Void> signup(@RequestBody(required = false) SignupService.SignupRequest body, HttpServletRequest http) {
-        signups.signup(body, clientIp.resolve(http), http.getHeader("User-Agent"));
-        return ResponseEntity.status(HttpStatus.ACCEPTED).build();
+            + "signup.public is off. Developer machine only (app.signup.dev-link-in-response): the body is {devVerifyLink} "
+            + "instead of an email.")
+    public ResponseEntity<Map<String, String>> signup(@RequestBody(required = false) SignupService.SignupRequest body, HttpServletRequest http) {
+        return accepted(signups.signup(body, clientIp.resolve(http), http.getHeader("User-Agent")));
     }
 
     @PostMapping("/public/signup/resend")
     @Operation(summary = "Send the verification email again", description = "Body {email}. Always 202 (rate-limited: 3 per email and 10 per IP an hour).")
-    public ResponseEntity<Void> resend(@RequestBody(required = false) Map<String, String> body, HttpServletRequest http) {
-        signups.resend(body == null ? null : body.get("email"), clientIp.resolve(http));
-        return ResponseEntity.status(HttpStatus.ACCEPTED).build();
+    public ResponseEntity<Map<String, String>> resend(@RequestBody(required = false) Map<String, String> body, HttpServletRequest http) {
+        return accepted(signups.resend(body == null ? null : body.get("email"), clientIp.resolve(http)));
+    }
+
+    /** 202 with no body; on a developer machine the verification link is returned instead of emailed. */
+    private static ResponseEntity<Map<String, String>> accepted(String devVerifyLink) {
+        return devVerifyLink == null ? ResponseEntity.status(HttpStatus.ACCEPTED).build()
+                : ResponseEntity.status(HttpStatus.ACCEPTED).body(Map.of("devVerifyLink", devVerifyLink));
     }
 
     @PostMapping("/public/verify-email")

@@ -121,4 +121,13 @@ class SignupRulesTest {
         disabled.verifyForPasswordReset(null, null);
         assertTrue(disabled.disabled());
     }
+
+    @Test
+    void freeMailProvidersAreRecognised() {
+        assertTrue(SignupRules.freeMailDomain("gmail.com"));
+        assertTrue(SignupRules.freeMailDomain("Outlook.com"));
+        assertTrue(SignupRules.freeMailDomain("yahoo.co.in"));
+        assertFalse(SignupRules.freeMailDomain("keralaautohub.in"));
+        assertFalse(SignupRules.freeMailDomain(null));
+    }
 }

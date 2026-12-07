@@ -27,9 +27,14 @@ cd ../wse_leads_saas_frontend && npm start           # frontend http://localhost
 - Tenant login: http://localhost:4201/login. Platform console: http://localhost:4201/platform/login.
 - Every account: the email from `deploy/local/LOGINS.md`, password `SEED_USER_PASSWORD` from `deploy/local/.env.local`.
 - Owners (Org Admin) get a login code: on this PC it is shown on screen (`APP_DEV_MACHINE=true`). Other staff sign in with the password.
-- Platform users: the first login asks you to set up an authenticator app (scan the QR / otpauth link, then enter the 6-digit code; keep the recovery codes it shows once).
+- Platform users: email and password only (platform MFA is off by owner decision, `PLATFORM_MFA_REQUIRED=false`; the console has no authenticator set-up screen).
+- Full manual test, sign-up to daily use: [MANUAL-TEST-FLOW.md](MANUAL-TEST-FLOW.md).
 - Port 8081 busy (another backend running, e.g. from the IDE)? The script refuses to start. Stop the other one, or run
   `PORT=8082 bash deploy/local/run-local.sh` (the API is then on 8082; `npm start` still proxies to 8081).
+- Sign-up (new customer): http://localhost:4201/signup (or 4200 with plain `ng serve`). Needs `signup.public` on in the database
+  (`UPDATE feature_flags SET enabled_default = 1 WHERE flag_key = 'signup.public'`) and `"signupEnabled": true` in
+  `wse_leads_saas_frontend/src/assets/runtime-config.json` for the "Create an account" link. On this PC no captcha, and
+  the confirmation link is shown on screen instead of emailed (like the login code). Use an email at a real domain (MX check).
 - Mail goes to `127.0.0.1:1025` only (start Mailpit there if you want to read it), never to Gmail.
 - The `npm run start:staging` server on 4200 talks to the Docker stack, not to this database.
 
@@ -84,7 +89,7 @@ While `platform.realm` is on, the legacy super admin cannot sign in (break-glass
 3. t04 agent: sees the whole branch (legacy client, LEVEL scope).
 4. Leads list / Kanban / detail with timeline, quotation, delivery; customers; reports over 30 / 90 / 365 days.
 5. WhatsApp inbox: chats, unread, 24-hour window, templates, costs; broadcasts history.
-6. Trial tenants: limits (3 users, 1 number, no broadcast), the trial banner; t20 after the end of the trial.
+6. Trial tenants: limits (3 users, 1 number, no broadcast), the trial banner and the Getting-started trial summary; t20 after the end of the trial (everything closed except Plan & Billing and the export).
 7. Do the operations you want to check (create, edit, assign, convert, quote, deliver). Note anything wrong.
 
 ## When the review is done

@@ -1,6 +1,7 @@
 package com.leads.signup;
 
 import java.util.Locale;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /** Module 20 P2 (Step 6.9a): pure input rules for sign-up (unit-tested in SignupRulesTest). */
@@ -13,6 +14,20 @@ public final class SignupRules {
     private static final Pattern GSTIN = Pattern.compile("^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$");
     private static final Pattern PHONE = Pattern.compile("^[+0-9][0-9 ()-]{5,24}$");
     private static final Pattern STATE = Pattern.compile("^[0-9]{2}$");
+
+    /**
+     * Owner decision 2026-12-07: a business email is not required; most small businesses use a free mailbox. These
+     * providers are shared by millions of unrelated people, so the per-email-domain daily limit does not apply to them
+     * (the per-IP and per-network limits still do).
+     */
+    static final Set<String> FREE_MAIL = Set.of(
+            "gmail.com", "googlemail.com", "outlook.com", "outlook.in", "hotmail.com", "hotmail.co.uk", "live.com", "live.in", "msn.com",
+            "yahoo.com", "yahoo.co.in", "yahoo.in", "ymail.com", "rocketmail.com", "icloud.com", "me.com", "mac.com", "aol.com",
+            "proton.me", "protonmail.com", "zoho.com", "zohomail.in", "rediffmail.com", "gmx.com", "mail.com", "yandex.com");
+
+    public static boolean freeMailDomain(String domain) {
+        return domain != null && FREE_MAIL.contains(domain.toLowerCase(Locale.ROOT));
+    }
 
     public static String normaliseEmail(String raw) {
         return raw == null ? "" : raw.trim().toLowerCase(Locale.ROOT);

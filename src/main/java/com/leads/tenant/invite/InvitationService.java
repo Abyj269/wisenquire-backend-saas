@@ -58,6 +58,12 @@ public class InvitationService {
 
     @Value("${app.public-url:http://localhost:4200}")
     private String publicUrl = "http://localhost:4200";
+    /**
+     * Developer machine only (APP_DEV_MACHINE=true, like the login code and the sign-up link): the invitation link is
+     * returned to the inviter instead of being emailed. Always false in prod (application-prod.yml).
+     */
+    @Value("${app.invite.dev-link-in-response:false}")
+    private boolean devLinkInResponse;
     @Value("${tenant.invitations.expiry-days:7}")
     private int expiryDays = 7;
 
@@ -66,7 +72,13 @@ public class InvitationService {
 
     public record InvitationDto(Long id, String email, String firstName, String lastName, Long roleId, String roleName,
                                 List<Long> companyIds, List<Long> branchIds, String status, String invitedBy,
-                                java.time.LocalDateTime expiresAt, java.time.LocalDateTime createdAt) { }
+                                java.time.LocalDateTime expiresAt, java.time.LocalDateTime createdAt,
+                                @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                                String devInviteLink) {
+        InvitationDto withDevLink(String link) {
+            return new InvitationDto(id, email, firstName, lastName, roleId, roleName, companyIds, branchIds, status, invitedBy, expiresAt, createdAt, link);
+        }
+    }
 
     /** What the invitee sees before accepting (no ids). */
     public record InvitationView(String email, String firstName, String lastName, String organizationName,
@@ -110,8 +122,10 @@ public class InvitationService {
         Long id = jdbc.queryForObject("SELECT id FROM invitations WHERE token_hash = ?", Long.class, hash(token));
         String link = publicUrl.replaceAll("/+$", "") + "/accept-invite?token=" + URLEncoder.encode(token, StandardCharsets.UTF_8);
         String inviter = Optional.ofNullable(actor.getFullName()).filter(s -> !s.isBlank()).orElse(actor.getEmail());
+        InvitationDto created = list(orgId).stream().filter(i -> i.id().equals(id)).findFirst().orElseThrow();
+        if (devLinkInResponse) return created.withDevLink(link);
         outbox.enqueue(email, MailTemplate.INVITE, Map.of("inviterName", inviter, "organizationName", org.getName(), "link", link));
-        return list(orgId).stream().filter(i -> i.id().equals(id)).findFirst().orElseThrow();
+        return created;
     }
 
     /**
@@ -146,12 +160,14 @@ public class InvitationService {
                         + "i.accepted_at, i.revoked_at, i.expires_at, i.created_at, i.expires_at < NOW(6) AS expired, "
                         + "TRIM(CONCAT(COALESCE(u.first_name,''),' ',COALESCE(u.last_name,''))) AS inviter "
                         + "FROM invitations i JOIN roles r ON r.id = i.role_id LEFT JOIN users u ON u.id = i.invited_by_user_id "
-                        + "WHERE i.organization_id = ? ORDER BY i.id DESC LIMIT 500",
+                        // One row per address: a resend or a new invitation replaces the older ones (kept in the table for the audit).
+                        + "WHERE i.organization_id = ? AND NOT EXISTS (SELECT 1 FROM invitations n WHERE n.organization_id = i.organization_id "
+                        + "AND n.email = i.email AND n.id > i.id) ORDER BY i.id DESC LIMIT 500",
                 (rs, n) -> new InvitationDto(rs.getLong("id"), rs.getString("email"), rs.getString("first_name"), rs.getString("last_name"),
                         rs.getLong("role_id"), rs.getString("role_name"), parseIds(rs.getString("company_ids")), parseIds(rs.getString("branch_ids")),
                         rs.getTimestamp("accepted_at") != null ? "ACCEPTED" : rs.getTimestamp("revoked_at") != null ? "REVOKED"
                                 : rs.getBoolean("expired") ? "EXPIRED" : "PENDING",
-                        rs.getString("inviter"), rs.getTimestamp("expires_at").toLocalDateTime(), rs.getTimestamp("created_at").toLocalDateTime()),
+                        rs.getString("inviter"), rs.getTimestamp("expires_at").toLocalDateTime(), rs.getTimestamp("created_at").toLocalDateTime(), null),
                 orgId);
         return all.stream().filter(i -> visibleTo(actor, i.companyIds(), i.branchIds())).toList();
     }
