@@ -1,0 +1,15 @@
+{
+  "request": { "method": "POST", "urlPath": "/v1/chat/completions" },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json" },
+    "delayDistribution": { "type": "uniform", "lower": 300, "upper": 1500 },
+    "jsonBody": {
+      "id": "chatcmpl-perf",
+      "object": "chat.completion",
+      "model": "perf-model",
+      "choices": [ { "index": 0, "finish_reason": "stop", "message": { "role": "assistant", "content": "Thank you for your message. A colleague will reply shortly." } } ],
+      "usage": { "prompt_tokens": 420, "completion_tokens": 24, "total_tokens": 444 }
+    }
+  }
+}

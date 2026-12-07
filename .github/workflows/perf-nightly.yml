@@ -1,0 +1,43 @@
+# Phase 0.5 (plan §6, DoD: "the load scripts are in the repo, plus a nightly job definition").
+# Runs the k6 baseline (perf/) against a staging stack with the FULL seed and uploads the results.
+# It needs a machine that hosts staging (self-hosted runner with Docker, label "staging"); GitHub's hosted runners
+# cannot run the full stack and seed. Until such a runner exists the schedule stays commented out: run it by hand.
+name: perf-nightly
+on:
+  workflow_dispatch:
+    inputs:
+      scenarios:
+        description: "Scenarios (space separated; empty = all: L1 L2 L3 L4 L5 L6 L7)"
+        required: false
+        default: ""
+      l7_vus:
+        description: "L7 concurrent users (Q3 assumption: 100 in year 1)"
+        required: false
+        default: "100"
+  # schedule:
+  #   - cron: "30 20 * * *"   # 02:00 India time
+jobs:
+  baseline:
+    runs-on: [self-hosted, staging]
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: Staging up with the full seed (keeps an existing stack)
+        working-directory: deploy/staging
+        run: |
+          bash scripts/up.sh --no-build
+          bash scripts/reset.sh
+      - name: Baseline
+        env:
+          RUN_ID: nightly-${{ github.run_id }}
+          L7_VUS: ${{ inputs.l7_vus || '100' }}
+        run: bash perf/scripts/run-baseline.sh ${{ inputs.scenarios }}
+      - name: Summary
+        if: always()
+        run: python perf/scripts/summarize.py perf/results/nightly-${{ github.run_id }} > perf/results/nightly-${{ github.run_id }}/SUMMARY.md && cat perf/results/nightly-${{ github.run_id }}/SUMMARY.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: perf-${{ github.run_id }}
+          path: perf/results/nightly-${{ github.run_id }}
+          retention-days: 30
