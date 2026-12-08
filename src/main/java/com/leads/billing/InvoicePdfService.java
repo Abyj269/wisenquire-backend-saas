@@ -93,6 +93,8 @@ public class InvoicePdfService {
         ctx.setVariable("reason", credit ? cn.get("reason") : null);
         ctx.setVariable("reverseCharge", truthy(doc.get("reverse_charge")) ? "Yes" : "No");
         ctx.setVariable("note", doc.get("invoice_note"));
+        // 2026-12-07 (manual checkout): where to pay, on an invoice not yet paid.
+        ctx.setVariable("payTo", !credit && "ISSUED".equals(doc.get("status")) ? payTo(entity) : List.of());
         ctx.setVariable("currency", currency);
 
         List<Map<String, Object>> rows = new ArrayList<>();
@@ -135,6 +137,20 @@ public class InvoicePdfService {
         } catch (Exception e) {
             throw new IllegalStateException("The billing PDF could not be rendered.", e);
         }
+    }
+
+    /** Label / value lines of the issuing entity's payment details (only the ones that are set). */
+    static List<Map<String, Object>> payTo(Map<String, Object> e) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        String[][] fields = {{"Account name", "bank_account_name"}, {"Bank", "bank_name"}, {"Account number", "bank_account_number"},
+                {"IFSC", "bank_ifsc"}, {"IBAN", "bank_iban"}, {"SWIFT / BIC", "bank_swift"}, {"UPI ID", "upi_id"}, {"Note", "payment_note"}};
+        for (String[] f : fields) {
+            Object v = e.get(f[1]);
+            if (v != null && !String.valueOf(v).isBlank()) out.add(Map.of("label", f[0], "value", String.valueOf(v)));
+        }
+        if (!out.isEmpty() && out.stream().noneMatch(m -> "Account name".equals(m.get("label"))))
+            out.add(0, Map.of("label", "Account name", "value", String.valueOf(e.get("legal_name"))));
+        return out;
     }
 
     private static String state(String code) {

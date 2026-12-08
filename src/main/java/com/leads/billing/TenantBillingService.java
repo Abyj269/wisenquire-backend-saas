@@ -25,6 +25,7 @@ public class TenantBillingService {
     private final InvoicePdfService pdfs;
     private final JdbcTemplate jdbc;
     private final com.leads.entitlement.PlanEntitlements entitlements;
+    private final com.leads.flags.FeatureFlags flags;
 
     /**
      * Step 7.3: the plans page. The current subscription (plan, status, billing cycle, next invoice date, open balance)
@@ -74,7 +75,8 @@ public class TenantBillingService {
             plan.put("blockers", Boolean.TRUE.equals(plan.get("current")) ? List.of() : entitlements.blockers(org, id));
             plans.add(plan);
         }
-        return Map.of("subscription", sub, "plans", plans);
+        // 2026-12-07: whether the org admin may choose a plan here (manual checkout) instead of asking the account manager.
+        return Map.of("subscription", sub, "plans", plans, "manualCheckout", flags.isOn(com.leads.flags.FeatureFlag.BILLING_MANUAL_CHECKOUT, org));
     }
 
     @Transactional
@@ -85,7 +87,9 @@ public class TenantBillingService {
 
     @Transactional
     public Map<String, Object> saveProfile(Long organizationId, BillingService.ProfileChange change) {
-        access.organizationAdmin(required(organizationId));
+        // 2026-12-07: in every account state, like the data export: an ended trial or a past-due tenant must be able to
+        // complete its billing details to be invoiced and pay (manual checkout).
+        access.organizationAdminAnyStatus(required(organizationId));
         return billing.saveProfile(organizationId, change, false);
     }
 

@@ -42,6 +42,7 @@ public class PlatformBillingController {
     private final EInvoiceService einvoice;
     private final MonthlyInvoiceJob monthly;
     private final BillingReminderJob reminders;
+    private final com.leads.billing.checkout.PlanCheckoutService checkout;
 
     // ---- issuing entities
     @GetMapping("/issuing-entities")
@@ -185,6 +186,27 @@ public class PlatformBillingController {
     private static ResponseEntity<byte[]> pdf(byte[] body, String filename) {
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF)
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"").body(body);
+    }
+
+    // ---- manual checkout (owner 2026-12-07)
+    @PutMapping("/issuing-entities/{id}/payment-details")
+    @PreAuthorize(FINANCE)
+    @Operation(summary = "Where tenants pay this entity", description = "Body {bankAccountName?, bankName?, bankAccountNumber?, bankIfsc?, bankIban?, "
+            + "bankSwift?, upiId?, paymentNote?}; blank clears. Shown on the tenant's Plan & Billing page for a plan waiting for payment and printed on "
+            + "unpaid invoices. IFSC, IBAN, SWIFT and UPI formats checked. Audited (account number ending only).")
+    public ResponseEntity<Map<String, Object>> savePaymentDetails(@AuthenticationPrincipal PlatformTokens.Principal me, @PathVariable long id,
+                                                                  @RequestBody(required = false) com.leads.billing.checkout.PlanCheckoutService.PaymentDetails body) {
+        return ResponseEntity.ok(checkout.savePaymentDetails(me, id, body));
+    }
+
+    @GetMapping("/plan-requests")
+    @PreAuthorize(FINANCE)
+    @Operation(summary = "Plans chosen by tenants", description = "?status REQUESTED (default) | PAID | CANCELLED | SUPERSEDED | ALL, ?organizationId. "
+            + "Each with its invoice (number, total, paid, due date) and the reference the tenant entered. Record the payment on the invoice "
+            + "(POST /invoices/{id}/payments): once fully paid the plan switches.")
+    public ResponseEntity<List<Map<String, Object>>> planRequests(@RequestParam(required = false) String status,
+                                                                  @RequestParam(required = false) Long organizationId) {
+        return ResponseEntity.ok(checkout.platformList(status, organizationId));
     }
 
     // ---- payments (Step 7.2 part B)

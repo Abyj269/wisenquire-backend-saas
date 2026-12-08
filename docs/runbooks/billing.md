@@ -102,6 +102,37 @@ and the e-invoicing port (Step 7.2 part B). The billing screens are Step 7.3.
   with 409 `ENTITLEMENT_LIMIT` listing the blockers; FINANCE can force it (`force: true`, audited as `forcedOver`). The
   tenant keeps what it has but cannot add more. Monthly counters never block.
 
+## Manual checkout (tenant chooses a plan and pays by bank transfer / UPI, 2026-12-07)
+Flag `billing.manual_checkout` (module-22, expires 2028-06-30, default **OFF** = the plan cards say "contact your account
+manager", as before). Needs `billing.invoicing` on for the organization. V103: table `plan_requests`, payment columns on
+`issuing_entities`.
+
+1. **Set where to pay** (FINANCE): Platform → Billing setup → banknote button on each issuing entity, or
+   `PUT /platform/billing/issuing-entities/{id}/payment-details` {bankAccountName, bankName, bankAccountNumber, bankIfsc,
+   bankIban, bankSwift, upiId, paymentNote}. Validated (IFSC `AAAA0XXXXXX`, IBAN, SWIFT 8/11, UPI `name@bank`); audited with
+   the last 4 digits of the account only. Without them the tenant sees "we will email them to you".
+2. **Tenant** (org admin, any tenant status, including an ended trial or PAST_DUE): Plan & billing → Choose monthly / yearly
+   → `POST /billing/plan-requests` issues the invoice at once (line "WiseNquire Growth plan (monthly), one month from the
+   payment date", 7 days to pay, e-invoice and the INVOICE_ISSUED mail after the commit). Refused: draft or unknown plan
+   404, the current plan 409, no price in the entity's currency 409, use above the plan's limits 409 ENTITLEMENT_LIMIT,
+   an Indian profile without GST state or GSTIN 400. A new choice voids the waiting unpaid invoice (SUPERSEDED); Cancel
+   (`DELETE /billing/plan-requests/current`) voids it too. Once any payment is recorded the choice can no longer be
+   replaced or cancelled (409): handle it with a credit note.
+3. The tenant types the UTR (`POST /billing/plan-requests/current/reference`); it is a hint for matching, not proof.
+4. **FINANCE** checks the bank statement daily: Platform → Invoices → **Plan requests** (`GET /platform/billing/plan-requests`,
+   status REQUESTED by default) → Open invoice → **Record payment**. When the invoice is fully paid (`PlanActivation`, in the
+   payment's transaction): the subscription gets the plan, ACTIVE, the cycle and currency; the period runs from the payment
+   day (the issuing entity's calendar) for one month or year; `next_invoice_on` = the day after it ends, so the monthly
+   invoice job takes over renewals; TRIAL -> ACTIVE (lifts the ended-trial lock); the invoice gets the period; the request
+   is PAID. A suspended or past-due tenant is not reactivated by this (the existing payment rules apply).
+5. The invoice PDF of an unpaid (ISSUED) invoice prints a "How to pay" block from the entity's details.
+
+Later: a payment gateway replaces steps 3-4 (`POST /billing/webhook/{provider}` already applies payments; the activation
+runs on any full payment of a plan request's invoice).
+
+Rollback: switch `billing.manual_checkout` off (cards go back to "contact us"; open requests stay and can still be paid
+and activated by FINANCE). V103 is additive and stays.
+
 ## Open items
 - ~~Tenant purge deletes invoices~~ fixed in Step 7.9: a purge is held until `tenant.purge.billing-retention-years`
   (default 8) after the organization's last issued invoice or credit note (`tenant-admin.md`). Confirm the period with

@@ -66,6 +66,8 @@ public enum FeatureFlag {
     BILLING_INVOICING("billing.invoicing", false, "module-22", "2028-06-30"),
     /** Module 22 P3 (V102, Step 7.2 part B): unpaid invoices / failed payments move the organization to PAST_DUE. Default OFF = reminders only. */
     BILLING_DUNNING("billing.dunning", false, "module-22", "2028-06-30"),
+    /** Module 22 P3 (V103, owner 2026-12-07): tenants choose a plan and pay its invoice by bank transfer / UPI. Default OFF = platform changes plans. */
+    BILLING_MANUAL_CHECKOUT("billing.manual_checkout", true, "module-22", "2028-06-30"),
     BRANDING_RUNTIME("branding.runtime", true, "module-24", "2028-06-30");
 
     public final String key;

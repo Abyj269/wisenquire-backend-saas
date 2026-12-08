@@ -78,6 +78,8 @@ PUT /platform/plans/{code}  # platform realm (module 22, Step 7.3): PLATFORM_ADM
 POST /platform/billing/invoices/{id}/payments  # platform realm (module 22, Step 7.2 part B): PLATFORM_ADMIN/FINANCE, audited; BillingPaymentsIT
 GET /platform/billing/invoices/{id}/payments  # platform realm (module 22, Step 7.2 part B): PLATFORM_ADMIN/FINANCE, audited; BillingPaymentsIT
 GET /platform/billing/payment-events  # platform realm (module 22, Step 7.2 part B): PLATFORM_ADMIN/FINANCE, audited; BillingPaymentsIT
+PUT /platform/billing/issuing-entities/{id}/payment-details  # platform realm (module 22, manual checkout): PLATFORM_ADMIN/FINANCE, audited; PlanCheckoutIT
+GET /platform/billing/plan-requests  # platform realm (module 22, manual checkout): PLATFORM_ADMIN/FINANCE; PlanCheckoutIT
 POST /platform/billing/jobs/monthly-invoices/run  # platform realm (module 22, Step 7.2 part B): PLATFORM_ADMIN/FINANCE, audited; BillingPaymentsIT
 POST /platform/billing/jobs/reminders/run  # platform realm (module 22, Step 7.2 part B): PLATFORM_ADMIN/FINANCE, audited; BillingPaymentsIT
 POST /billing/webhook/{provider}  # public by design: payment-gateway webhook, authenticated by the gateway's signature over the body, idempotent per event id; tenant from the invoice (module 22, Step 7.2 part B); BillingPaymentsIT

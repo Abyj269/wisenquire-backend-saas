@@ -55,9 +55,12 @@ public class PaymentService {
     private final Clock clock;
     private final TransactionTemplate tx;
     private final Map<String, PaymentGateway> gateways;
+    private final com.leads.billing.checkout.PlanActivation planActivation;
 
     public PaymentService(JdbcTemplate jdbc, FeatureFlags flags, PlanEntitlements entitlements, PlatformAudit audit, Clock clock,
-                          PlatformTransactionManager transactions, List<PaymentGateway> gateways) {
+                          PlatformTransactionManager transactions, List<PaymentGateway> gateways,
+                          com.leads.billing.checkout.PlanActivation planActivation) {
+        this.planActivation = planActivation;
         this.jdbc = jdbc;
         this.flags = flags;
         this.entitlements = entitlements;
@@ -192,7 +195,11 @@ public class PaymentService {
         boolean settled = paid.compareTo(due) == 0;
         jdbc.update("UPDATE invoices SET paid_total = paid_total + ?, status = ?, paid_at = ?, updated_at = ? WHERE id = ?",
                 paid, settled ? "PAID" : "ISSUED", settled ? now : null, now, invoiceId);
-        if (settled) reactivateIfClear(org);
+        if (settled) {
+            reactivateIfClear(org);
+            // Owner 2026-12-07: the invoice of a plan the tenant chose (manual checkout) switches the plan once paid.
+            planActivation.onInvoicePaid(org, invoiceId);
+        }
         return id;
     }
 

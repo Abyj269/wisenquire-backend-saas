@@ -154,7 +154,18 @@ A real test needs your own Meta developer test number.
   | Business | 9,999 / 99,990 | 599 / 5,990 | 50 | 5 | 20 | 10 | 100 | 100,000 | yes | yes |
 
   Check: three cards in INR with these limits; Current plan still Trial; a card lists anything you already use more of
-  than that plan allows. A plan cannot be chosen here ("contact your WiseNquire account manager").
+  than that plan allows.
+- **Choose a plan and pay** (flag `billing.manual_checkout`, on in this local database): each card other than the current one has
+  **Choose monthly** / **Choose yearly** (org admin only; others see "Ask your organization administrator").
+  1. Growth → **Choose monthly** → confirm. An invoice is issued at once (`INV/26-27/…`, 3,999 + GST) and a yellow box
+     "Growth plan (monthly): waiting for your payment" shows the amount, due date (7 days) and where to pay: account name,
+     bank, account number, IFSC and UPI ID, each with a copy button. These are fake local details (HDFC Bank (TEST),
+     `000000000000`, `HDFC0000000`, `wisenquire@upi`): do not pay. The plan does **not** change yet.
+  2. **Invoice PDF**: the same details are printed under "How to pay".
+  3. Type a reference, e.g. `UTR123456` → **Send reference** → "Reference sent".
+  4. Choosing another plan replaces the waiting invoice (the old one becomes VOID); **Cancel this plan choice** voids it too.
+  5. Section 8 step 7b: finance records the payment → the plan starts that day; Plan & Billing shows Growth, Monthly, next invoice in a month.
+  With the flag off the cards say "To move to this plan, contact your WiseNquire account manager", as before.
 - **Locked menu items** (trial before business verification): **Broadcasts** is dimmed with a lock; clicking it opens
   "Not included in your plan" with a Plan & billing button instead of the page. The same dialog appears whenever the
   server refuses something for the plan (e.g. inviting a 4th user). Existing clients never see locks (limits not enforced).
@@ -180,6 +191,11 @@ MFA is off by owner decision, `PLATFORM_MFA_REQUIRED=false`.)
    line `WiseNquire Starter – December 2026`, SAC `998314`, Qty 1, Unit price `1999` → **Save draft** → Open → **Issue**
    (number `INV/26-27/…`, CGST+SGST for Kerala) → **Record payment**: Amount = the total, reference `UTR123456`, today → **Record**
    → PAID. As Rahul: Plan & Billing → Invoices → **PDF**. Try a **Credit note** on another invoice.
+   7b. **Invoices → Plan requests** (as finance): the plan Rahul chose in section 7, its invoice, amount and the reference he
+   typed → **Open invoice** → **Record payment** (Amount = the total, reference = his UTR, today) → **Record**. As Rahul: the
+   yellow box is gone and the plan is Growth from today. The request moves to "Paid" in the list.
+   **Billing setup** → the banknote button on an issuing entity: where tenants pay (account name, bank, account number,
+   IFSC, UPI ID; IBAN / SWIFT for the UAE entity; a note). "no pay-to" marks an entity without them.
 8. Also look at **Plans** (Publish, + Price, edit limits), **Feature flags** (+ Override per organization), **Announcements**,
    **WhatsApp rates**, **Billing setup**, **Support sessions**.
 9. Staff-created customer: **Tenants → New tenant** (Organization name, Start as Trial, Trial days 14, Owner email
@@ -190,7 +206,7 @@ MFA is off by owner decision, `PLATFORM_MFA_REQUIRED=false`.)
 |---|---|
 | `neha.agarwal@shubhvivah.test` | trial, day 2 |
 | `shamma.almazrouei@skillup.test` | trial ends in 3 days |
-| `vijay.subramanian@sunvolt.test` | trial ended: only "Your free trial has ended", Plan & Billing and the export |
+| `vijay.subramanian@sunvolt.test` | trial ended: only "Your free trial has ended", Plan & Billing and the export. On Plan & Billing he can still choose a plan and fill in the billing details; once finance records the payment the account is ACTIVE again |
 | `yash.deshmukh@shifteasy.test` | past due |
 | `hamad.alshamsi@autotrust.test` | suspended |
 | `keerthana.raman@pawcare.test` | cancelled |

@@ -89,6 +89,10 @@
 </table>
 
 <div style="margin-top: 6px;"><span class="muted">Amount in words:</span> <span th:text="${amountInWords}">Rupees One Thousand ...</span></div>
+<div class="note" th:if="${!#lists.isEmpty(payTo)}">
+  <b>How to pay</b> (quote the invoice number <span th:text="${number}">INV/26-27/000123</span> as the payment reference)
+  <table><tr th:each="p : ${payTo}"><td class="muted" th:text="${p.label}">IFSC</td><td th:text="${p.value}">HDFC0001234</td></tr></table>
+</div>
 <div class="note" th:if="${note}" th:text="${note}">Supply meant for export under LUT without payment of IGST</div>
 <div class="note" th:if="${reason}">Reason: <span th:text="${reason}">reason</span></div>
 

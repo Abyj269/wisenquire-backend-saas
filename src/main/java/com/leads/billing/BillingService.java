@@ -349,6 +349,22 @@ public class BillingService {
         return invoice(invoiceId);
     }
 
+    /**
+     * Module 22 P3 (owner 2026-12-07): the tenant cancels or replaces a plan it chose before paying; its unpaid invoice
+     * is voided with the same rules as {@link #voidInvoice}. The caller's transaction holds the invoice lock; the tenant
+     * request itself is audited by the controller ({@code @Audited}).
+     */
+    @Transactional
+    public void voidUnpaidPlanInvoice(long invoiceId, String reason) {
+        Map<String, Object> inv = lockInvoice(invoiceId);
+        if ("VOID".equals(inv.get("status"))) return;
+        if (!"ISSUED".equals(inv.get("status"))) throw new ApiException(ErrorCode.CONFLICT, "Only an issued, unpaid invoice can be voided.");
+        if (((BigDecimal) inv.get("credited_total")).signum() > 0 || ((BigDecimal) inv.get("paid_total")).signum() > 0)
+            throw new ApiException(ErrorCode.CONFLICT, "A payment is already recorded for this plan's invoice. Contact us to change the plan.");
+        java.time.LocalDateTime now = java.time.LocalDateTime.now(clock);
+        jdbc.update("UPDATE invoices SET status = 'VOID', void_reason = ?, voided_at = ?, updated_at = ? WHERE id = ?", reason, now, now, invoiceId);
+    }
+
     /** A drafts-only delete (nothing has been numbered or sent). */
     @Transactional
     public void deleteDraft(PlatformTokens.Principal me, long invoiceId) {
