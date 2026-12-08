@@ -132,7 +132,13 @@ public class BillingService {
         jdbc.update("INSERT IGNORE INTO billing_profiles (organization_id, issuing_entity_id, legal_name, country, state_code, gstin) "
                 + "SELECT ?, id, ?, ?, ?, ? FROM issuing_entities WHERE code = ?", org, o.get(0).get("name"), country, o.get(0).get("state_code"),
                 o.get(0).get("gstin"), "IN".equals(country) ? "IN-MAIN" : "AE-MAIN");
-        return jdbc.queryForMap("SELECT * FROM billing_profiles WHERE organization_id = ?", org);
+        // A locking read sees the latest committed row. When two first requests race, the loser's INSERT IGNORE waits
+        // for the winner and is skipped as a duplicate; a plain read would still use this transaction's earlier
+        // snapshot (taken above, before the winner committed) and find nothing. No external call follows (rule 2).
+        List<Map<String, Object>> created = jdbc.queryForList("SELECT * FROM billing_profiles WHERE organization_id = ? LOCK IN SHARE MODE", org);
+        if (created.isEmpty()) throw new IllegalStateException("No issuing entity " + ("IN".equals(country) ? "IN-MAIN" : "AE-MAIN")
+                + " to create the billing profile of organization " + org);
+        return created.get(0);
     }
 
     /** {@code allowEntity}: only the platform (FINANCE) may change which entity bills the organization (Q6). */
