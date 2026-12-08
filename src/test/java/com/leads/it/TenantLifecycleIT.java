@@ -103,7 +103,7 @@ class TenantLifecycleIT extends AbstractIntegrationTest {
         assertEquals(402, write(org, token), "TENANT_TRIAL_EXPIRED");
         assertEquals(402, read(org, token), "reads are stopped too");
         assertEquals(200, status(get("/auth/profile"), token), "the session still works");
-        assertEquals(200, status(get("/billing/profile"), token), "Plan & Billing still works");
+        assertEquals(200, status(get("/billing/profile").param("organizationId", String.valueOf(org)), token), "Plan & Billing still works");
         assertEquals(200, status(get("/tenant/organizations/{id}/exports", org), token), "the data export still works");
     }
 
