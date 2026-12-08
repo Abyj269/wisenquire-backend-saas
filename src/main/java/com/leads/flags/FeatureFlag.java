@@ -45,6 +45,8 @@ public enum FeatureFlag {
     REPORTS_SQL_V2("reports.sql_v2", false, "module-10", "2027-12-31"),
     /** Module 21 P2 (V92): platform realm (/platform/** login with TOTP, impersonation). Platform-wide; default OFF = /platform/** is 404. */
     PLATFORM_REALM("platform.realm", false, "module-21", "2027-12-31"),
+    /** Module 21 P3 (V120): console values in platform_settings take effect. Default OFF = only the server environment values, as before. */
+    PLATFORM_SETTINGS_DB("platform.settings_db", false, "module-21", "2028-06-30"),
     SIGNUP_PUBLIC("signup.public", true, "module-20", "2028-06-30"),
     /** Module 20 P2 (V89): the confirmed trial limits for TRIAL orgs; on per org for self-signups. Default OFF = no limits, as before. */
     ENTITLEMENTS_TRIAL_LIMITS("entitlements.trial_limits", false, "module-20", "2028-06-30"),

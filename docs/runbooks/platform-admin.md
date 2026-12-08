@@ -156,3 +156,36 @@ Roles below: **A** = PLATFORM_ADMIN, **S** = SUPPORT. Every change is written to
 - **Tenant side:** Tenant admin → Security & Data has the "Support access" switch and the list of support sessions.
 - **Browser test:** `deploy/staging/scripts/e2e-platform.sh`.
 
+
+## Platform settings (module 21 P3, V120)
+Console page: **Settings** (`/platform/settings`). PLATFORM_ADMIN changes, SUPPORT reads, FINANCE has no access.
+
+| Setting | Server variable (fallback) | Allowed |
+|---|---|---|
+| `signup.limit_per_ip_per_day` | `SIGNUP_LIMIT_PER_IP` (3) | 1–1000 |
+| `signup.limit_per_network_per_day` | `SIGNUP_LIMIT_PER_NETWORK` (10) | 1–1000 |
+| `signup.limit_per_domain_per_day` | `SIGNUP_LIMIT_PER_DOMAIN` (5) | 1–1000 |
+| `signup.mx_check` | `SIGNUP_MX_CHECK` (true) | true / false |
+| `captcha.password_reset` | `CAPTCHA_PASSWORD_RESET` (false) | true / false; true is refused (409) while the server has no `TURNSTILE_SECRET` or runs `CAPTCHA_MODE=disabled` |
+| `mail.product_name` | `APP_MAIL_PRODUCT_NAME` (WiseNquire) | 2–40 characters, no `<>"`; emails only |
+
+- **Flag `platform.settings_db` (default OFF):** OFF means console values are stored but ignored, and the server
+  variables apply exactly as before. Switch it on in Feature flags.
+- **Effect:** within 60 s on every instance, with no restart. A value that no longer validates is ignored (WARN in the
+  log) and the server value applies.
+- **Audit:** every change and removal is recorded in `audit_log` (`entity_type = 'platform-setting'`, with the old
+  value, new value and reason).
+- **Log to watch:** `WARN … signup.mx_check switched off by platform user N`.
+- **Not here, on purpose:** secrets, database, storage, `CAPTCHA_MODE`, `PLATFORM_MFA_REQUIRED`, break-glass,
+  `TENANT_PURGE_MODE`.
+- **Reset without the console:**
+  - Remove all console values: `DELETE FROM platform_settings;` (or one key: `... WHERE setting_key = '…'`).
+  - Or switch the flag off: `UPDATE feature_flags SET enabled_default = 0 WHERE flag_key = 'platform.settings_db';`
+  - Both take effect within 60 s.
+- **Rollback:** switch the flag off. The table can stay (expand-only).
+
+### Sign-up open / closed (doc 11.2a)
+- `GET /public/signup/status` returns `{open}` from `signup.public`.
+- The login page shows "Create an account" only when `signupEnabled` is true in `runtime-config.json` **and**
+  sign-up is open. The sign-up page shows "not open" before the form.
+- Open or close sign-up in Feature flags → `signup.public` (within 60 s).

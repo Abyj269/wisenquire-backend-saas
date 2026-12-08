@@ -7,6 +7,8 @@ import com.leads.exception.ApiException;
 import com.leads.exception.ErrorCode;
 import com.leads.flags.FeatureFlag;
 import com.leads.flags.FeatureFlags;
+import com.leads.platform.settings.PlatformSetting;
+import com.leads.platform.settings.PlatformSettings;
 import com.leads.mail.EmailOutbox;
 import com.leads.mail.MailTemplate;
 import com.leads.repository.UserRepository;
@@ -68,6 +70,10 @@ public class SignupService {
     private final int perIp;
     private final int perPrefix;
     private final int perDomain;
+    private PlatformSettings settings;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setSettings(PlatformSettings settings) { this.settings = settings; }
     private static final SecureRandom RANDOM = new SecureRandom();
 
     /**
@@ -107,6 +113,12 @@ public class SignupService {
                                 String stateCode, String gstin, String timezone, List<LegalService.Accepted> acceptedDocs, String captchaToken) { }
 
     public record VerifyResult(AuthResponse session, long organizationId) { }
+
+    /** Module 21 P3: a console value for a sign-up limit, else the server value (read per request, no restart). */
+    private int limit(PlatformSetting s, int serverValue) { return settings == null ? serverValue : settings.intValue(s, serverValue); }
+
+    /** Module 21 P3 (doc 11.2a): whether public sign-up is open (flag signup.public), for the login link and the sign-up page. */
+    public boolean isOpen() { return flags.isOn(FeatureFlag.SIGNUP_PUBLIC, null); }
 
     private void requireOpen() {
         if (!flags.isOn(FeatureFlag.SIGNUP_PUBLIC, null)) throw new ApiException(ErrorCode.FEATURE_DISABLED, "Sign-up is not available.");
@@ -156,7 +168,8 @@ public class SignupService {
         String domain = EmailDomainPolicy.domainOf(c.email());
         String prefix = SignupRules.ipPrefix(clientIp);
         String ip = clientIp == null ? "unknown" : clientIp;
-        if (count("ip", ip) >= perIp || count("ip_prefix", prefix) >= perPrefix || (!SignupRules.freeMailDomain(domain) && count("email_domain", domain) >= perDomain)) {
+        if (count("ip", ip) >= limit(PlatformSetting.SIGNUP_LIMIT_PER_IP, perIp) || count("ip_prefix", prefix) >= limit(PlatformSetting.SIGNUP_LIMIT_PER_NETWORK, perPrefix)
+                || (!SignupRules.freeMailDomain(domain) && count("email_domain", domain) >= limit(PlatformSetting.SIGNUP_LIMIT_PER_DOMAIN, perDomain))) {
             attempt(ip, prefix, domain, "RATE_LIMITED");
             throw new ApiException(ErrorCode.RATE_LIMITED, "Too many sign-ups. Please try again tomorrow or contact us.");
         }

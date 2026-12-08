@@ -45,6 +45,7 @@ POST /platform/wa-rate-card  # platform realm (module 23): PLATFORM_ADMIN only, 
 DELETE /platform/wa-rate-card/{id}  # platform realm (module 23): PLATFORM_ADMIN only, audited; WhatsAppCostDisplayIT
 POST /public/signup  # public by design (module 20): captcha + DB-backed limits; always the same 202 (never reveals an existing email); 404 while signup.public is off; SignupIT
 POST /public/signup/resend  # public by design (module 20): always 202, rate-limited per email and IP; SignupIT
+GET /public/signup/status  # public by design (module 21 P3, doc 11.2a): only {open} from flag signup.public, the same for everyone; no tenant data; PlatformSettingsIT
 POST /public/verify-email  # public by design (module 20): the single-use 24 h token is the credential; creates a NEW org only, once; SignupIT
 GET /public/legal/{type}/current  # public by design (module 20): the published Terms / Privacy / DPA text, no tenant data; LegalAndTrialLimitsIT
 GET /platform/plans  # platform realm (module 22): PLATFORM_ADMIN/FINANCE/SUPPORT; no tenant data; EntitlementServiceIT
@@ -83,3 +84,6 @@ GET /platform/billing/plan-requests  # platform realm (module 22, manual checkou
 POST /platform/billing/jobs/monthly-invoices/run  # platform realm (module 22, Step 7.2 part B): PLATFORM_ADMIN/FINANCE, audited; BillingPaymentsIT
 POST /platform/billing/jobs/reminders/run  # platform realm (module 22, Step 7.2 part B): PLATFORM_ADMIN/FINANCE, audited; BillingPaymentsIT
 POST /billing/webhook/{provider}  # public by design: payment-gateway webhook, authenticated by the gateway's signature over the body, idempotent per event id; tenant from the invoice (module 22, Step 7.2 part B); BillingPaymentsIT
+GET /platform/settings  # platform realm (module 21 P3): SUPPORT/PLATFORM_ADMIN; platform-wide settings, no tenant data; PlatformSettingsIT
+PUT /platform/settings/{key}  # platform realm (module 21 P3): PLATFORM_ADMIN only, code-owned keys, validated, audited; PlatformSettingsIT
+DELETE /platform/settings/{key}  # platform realm (module 21 P3): PLATFORM_ADMIN only, audited; PlatformSettingsIT

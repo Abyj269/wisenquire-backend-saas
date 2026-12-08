@@ -33,6 +33,13 @@ public class SignupController {
         return accepted(signups.signup(body, clientIp.resolve(http), http.getHeader("User-Agent")));
     }
 
+    @GetMapping("/public/signup/status")
+    @Operation(summary = "Whether sign-up is open", description = "Module 21 P3 (doc 11.2a): {open} from flag signup.public (cached 60 s). "
+            + "The login page shows \"Create an account\" and the sign-up page shows its form only while it is true. No tenant data.")
+    public ResponseEntity<Map<String, Boolean>> status() {
+        return ResponseEntity.ok(Map.of("open", signups.isOpen()));
+    }
+
     @PostMapping("/public/signup/resend")
     @Operation(summary = "Send the verification email again", description = "Body {email}. Always 202 (rate-limited: 3 per email and 10 per IP an hour).")
     public ResponseEntity<Map<String, String>> resend(@RequestBody(required = false) Map<String, String> body, HttpServletRequest http) {

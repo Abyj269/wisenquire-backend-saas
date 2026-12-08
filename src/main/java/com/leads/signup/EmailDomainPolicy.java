@@ -1,6 +1,9 @@
 package com.leads.signup;
 
+import com.leads.platform.settings.PlatformSetting;
+import com.leads.platform.settings.PlatformSettings;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -34,12 +37,19 @@ public class EmailDomainPolicy {
     private final JdbcTemplate jdbc;
     private final boolean mxCheck;
     private final Set<String> bundled;
+    private PlatformSettings settings;
 
     public EmailDomainPolicy(JdbcTemplate jdbc, @Value("${app.signup.mx-check:true}") boolean mxCheck) {
         this.jdbc = jdbc;
         this.mxCheck = mxCheck;
         this.bundled = load();
     }
+
+    /** Module 21 P3: the console may override the MX check (optional, so unit tests need no settings). */
+    @Autowired(required = false)
+    public void setSettings(PlatformSettings settings) { this.settings = settings; }
+
+    boolean mxCheck() { return settings == null ? mxCheck : settings.boolValue(PlatformSetting.SIGNUP_MX_CHECK, mxCheck); }
 
     static Set<String> load() {
         Set<String> out = new HashSet<>();
@@ -75,7 +85,7 @@ public class EmailDomainPolicy {
         String domain = domainOf(email);
         if (domain.isEmpty()) return Verdict.NO_MAIL_SERVER;
         if (disposable(domain)) return Verdict.DISPOSABLE;
-        if (!mxCheck) return Verdict.ALLOWED;
+        if (!mxCheck()) return Verdict.ALLOWED;
         try {
             Hashtable<String, String> env = new Hashtable<>();
             env.put("java.naming.factory.initial", "com.sun.jndi.dns.DnsContextFactory");

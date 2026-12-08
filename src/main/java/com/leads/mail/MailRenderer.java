@@ -1,5 +1,8 @@
 package com.leads.mail;
 
+import com.leads.platform.settings.PlatformSetting;
+import com.leads.platform.settings.PlatformSettings;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.thymeleaf.TemplateEngine;
@@ -25,6 +28,14 @@ public class MailRenderer {
     @Value("${app.mail.product-name:WiseNquire}")
     private String productName = "WiseNquire";
 
+    private PlatformSettings settings;
+
+    /** Module 21 P3: the console may override the product name in emails (optional, so unit tests need no settings). */
+    @Autowired(required = false)
+    public void setSettings(PlatformSettings settings) { this.settings = settings; }
+
+    String productName() { return settings == null ? productName : settings.textValue(PlatformSetting.MAIL_PRODUCT_NAME, productName); }
+
     private static TemplateEngine engine(TemplateMode mode, String suffix) {
         ClassLoaderTemplateResolver resolver = new ClassLoaderTemplateResolver();
         resolver.setPrefix("templates/email/");
@@ -42,7 +53,7 @@ public class MailRenderer {
             if (variables == null || variables.get(name) == null) throw new IllegalArgumentException(template + " needs " + name);
         }
         Map<String, Object> vars = new HashMap<>(variables);
-        vars.put("productName", productName);
+        vars.put("productName", productName());
         Context ctx = new Context(Locale.ENGLISH, vars);
         return new MailProvider.OutgoingMail(to, template.subject, html.process(template.file, ctx), text.process(template.file, ctx));
     }

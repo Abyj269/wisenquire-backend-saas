@@ -4,7 +4,10 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.leads.exception.ApiException;
 import com.leads.exception.ErrorCode;
+import com.leads.platform.settings.PlatformSetting;
+import com.leads.platform.settings.PlatformSettings;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -20,7 +23,9 @@ import java.time.Duration;
  * Module 20 P2 (Step 6.9a): Cloudflare Turnstile check of the widget token (owner decision 2026-11-30). Called with no
  * transaction open (CLAUDE.md hard rule 2). {@code app.captcha.mode=disabled} skips it (tests, local development);
  * in {@code turnstile} mode without a secret, sign-up is refused rather than left unprotected. Password reset is
- * checked only when {@code app.captcha.password-reset=true} (default off = as before).
+ * checked only when {@code app.captcha.password-reset=true} (default off = as before). Module 21 P3: the platform
+ * console may override that switch ({@link PlatformSetting#CAPTCHA_PASSWORD_RESET}); a console "on" is ignored while
+ * this server cannot check a captcha, so the forgot-password form can never be broken from the console.
  */
 @Slf4j
 @Component
@@ -34,6 +39,7 @@ public class CaptchaVerifier {
     private final String verifyUrl;
     private final ObjectMapper json;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+    private PlatformSettings settings;
 
     public CaptchaVerifier(@Value("${app.captcha.mode:turnstile}") String mode,
                            @Value("${app.captcha.secret:}") String secret,
@@ -48,7 +54,26 @@ public class CaptchaVerifier {
         if (this.mode.equals("disabled")) log.warn("app.captcha.mode=disabled: sign-up runs without a captcha check (tests and local development only).");
     }
 
+    /** Module 21 P3: console values (optional, so the plain constructor keeps working in unit tests). */
+    @Autowired(required = false)
+    public void setSettings(PlatformSettings settings) { this.settings = settings; }
+
     public boolean disabled() { return mode.equals("disabled"); }
+
+    /** Whether this server can check a captcha at all (turnstile mode with a secret). */
+    public boolean canCheck() { return !disabled() && !secret.isEmpty(); }
+
+    /** The effective password-reset switch: the console value when one applies, else the server value. */
+    public boolean protectsPasswordReset() {
+        java.util.Optional<String> console = settings == null ? java.util.Optional.empty() : settings.active(PlatformSetting.CAPTCHA_PASSWORD_RESET);
+        if (console.isEmpty()) return onPasswordReset;
+        boolean on = Boolean.parseBoolean(console.get());
+        if (on && !canCheck()) {
+            log.warn("Platform setting captcha.password_reset is on but this server cannot check a captcha; the forgot-password form is not protected.");
+            return false;
+        }
+        return on;
+    }
 
     /** Throws VALIDATION_FAILED when the token is missing or refused; FEATURE_DISABLED when Turnstile has no secret. */
     public void verify(String token, String clientIp) {
@@ -74,7 +99,7 @@ public class CaptchaVerifier {
 
     /** Password reset: only when switched on (the forgot-password page then sends the widget token). */
     public void verifyForPasswordReset(String token, String clientIp) {
-        if (onPasswordReset) verify(token, clientIp);
+        if (protectsPasswordReset()) verify(token, clientIp);
     }
 
     private static ApiException failed() {

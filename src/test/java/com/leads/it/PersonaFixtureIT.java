@@ -99,7 +99,8 @@ class PersonaFixtureIT extends AbstractIntegrationTest {
         // Step 8.1: + 6 logo upload / delete + GET /tenant/reference-data (matrix rows) + GET /public/logos/{kind}/{id} (exempt) = 295.
         // Step 8.2: + GET /tenant/audit (matrix rows) + GET /public/tenants/{slug}/branding (exempt) = 297.
         // Module 22 manual checkout: + 4 tenant /billing/plan-requests endpoints (matrix rows) + 2 platform (exempt) = 303.
-        assertEquals(303, EndpointCatalog.discover(mappings).size());
+        // Module 21 P3 platform settings: + 3 /platform/settings + GET /public/signup/status (all exempt) = 307.
+        assertEquals(307, EndpointCatalog.discover(mappings).size());
     }
 
 

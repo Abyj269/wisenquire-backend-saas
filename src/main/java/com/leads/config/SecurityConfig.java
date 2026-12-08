@@ -112,6 +112,8 @@ public class SecurityConfig {
                                 // verification (single-use token) and the current legal texts.
                                 "/public/signup", "/api/v1/public/signup",
                                 "/public/signup/resend", "/api/v1/public/signup/resend",
+                                // Module 21 P3 (doc 11.2a): whether sign-up is open (the signup.public flag only).
+                                "/public/signup/status", "/api/v1/public/signup/status",
                                 "/public/verify-email", "/api/v1/public/verify-email",
                                 "/public/legal/*/current", "/api/v1/public/legal/*/current",
                                 // Module 03 P2: open / accept an invitation (authenticated by the single-use token).
