@@ -152,8 +152,9 @@ public class PlanCheckoutService {
                     List.of(new BillingService.LineRequest(line, null, BigDecimal.ONE, BillingRules.money(price.get(0)), "SUBSCRIPTION")), DUE_DAYS), null);
             long id = ((Number) draft.get("id")).longValue();
             billing.issue((Long) null, id, new BillingService.IssueRequest(null, null));
-            jdbc.update("INSERT INTO plan_requests (organization_id, plan_id, billing_cycle, currency, invoice_id, status, requested_by) "
-                    + "VALUES (?, ?, ?, ?, ?, 'REQUESTED', ?)", org, planId, cycle.name(), currency, id, actor);
+            // created_at from the app's storage clock, like the other times of the request (not the database's own clock).
+            jdbc.update("INSERT INTO plan_requests (organization_id, plan_id, billing_cycle, currency, invoice_id, status, requested_by, created_at) "
+                    + "VALUES (?, ?, ?, ?, ?, 'REQUESTED', ?, ?)", org, planId, cycle.name(), currency, id, actor, LocalDateTime.now(clock));
             return id;
         });
 
